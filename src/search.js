@@ -12,7 +12,7 @@ export function splitSaga(title) {
   return m && m[1] ? { title: m[1], saga: m[2].trim(), vol: Number(m[3]) } : { title: title || '', saga: '', vol: null };
 }
 
-async function get(url, headers = {}) {
+export async function get(url, headers = {}) {
   const r = await fetch(url, { headers, signal: AbortSignal.timeout(7000) });
   if (!r.ok) throw new Error(`${new URL(url).hostname}: ${r.status}`);
   return r.json();
@@ -31,15 +31,24 @@ export function fromGoogle(data) {
   }).filter((b) => b.title);
 }
 
-const olCover = (id) => (id > 0 ? `https://covers.openlibrary.org/b/id/${id}-L.jpg` : '');
+export const olCover = (id) => (id > 0 ? `https://covers.openlibrary.org/b/id/${id}-L.jpg` : '');
 const year = (v) => String(v || '').match(/\d{4}/)?.[0] || '';
 const plain = (v) => (typeof v === 'string' ? v : v?.value || '');
+
+const SERIES = 'series_key,series_name,series_position';
+const POSITION = /^\d{1,3}(\.\d+)?$/;
+// Saga y tomo de una obra. Los tomos dobles («1-4») no cuentan.
+export function seriesOf(d) {
+  const i = (d.series_position || []).findIndex((p, n) => POSITION.test(p) && d.series_key?.[n] && d.series_name?.[n]);
+  return i < 0 ? null : { key: d.series_key[i], name: d.series_name[i], vol: Number(d.series_position[i]) };
+}
+const withSeries = (b, s) => (b.saga || !s ? b : { ...b, saga: s.name, vol: s.vol });
 
 export function fromOpenLibrary(data) {
   return (data.docs || []).map((d) => {
     const e = d.editions?.docs?.[0] || {};
     return {
-      ...splitSaga(e.title || d.title), author: (d.author_name || []).slice(0, 2).join(', '),
+      ...withSeries(splitSaga(e.title || d.title), seriesOf(d)), author: (d.author_name || []).slice(0, 2).join(', '),
       publisher: (e.publisher || [])[0] || '', year: year((e.publish_date || [])[0] || d.first_publish_year),
       description: '', isbn: (e.isbn || []).find((i) => i.length === 13) || '', cover: olCover(e.cover_i) || olCover(d.cover_i),
     };
@@ -56,18 +65,20 @@ export function fromEdition(e, authors, isbn) {
   };
 }
 
-const OL = 'https://openlibrary.org', UA = { 'user-agent': 'app-libros' };
+export const wordsOf = (q) => q.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+export const OL = 'https://openlibrary.org', UA = { 'user-agent': 'app-libros' };
 async function openLibrary(q, isbn) {
   if (isbn) {
-    const [e, more] = await Promise.all([
+    const [e, more, work] = await Promise.all([
       get(`${OL}/isbn/${isbn}.json`, UA).catch((x) => { if (/: 404$/.test(x.message)) return null; throw x; }),
       get(`${OL}/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`, UA).catch(() => ({})),
+      get(`${OL}/search.json?${new URLSearchParams({ q: `isbn:${isbn}`, limit: '1', fields: `key,${SERIES}` })}`, UA).catch(() => ({})),
     ]);
-    return e?.title ? [fromEdition(e, (more[`ISBN:${isbn}`]?.authors || []).map((a) => a.name), isbn)] : [];
+    return e?.title ? [withSeries(fromEdition(e, (more[`ISBN:${isbn}`]?.authors || []).map((a) => a.name), isbn), seriesOf(work.docs?.[0] || {}))] : [];
   }
-  const find = async (query) => fromOpenLibrary(await get(`${OL}/search.json?${new URLSearchParams({ q: query, limit: '12', fields: 'key,title,author_name,cover_i,first_publish_year,editions,editions.title,editions.publisher,editions.publish_date,editions.isbn,editions.cover_i' })}`, UA));
+  const find = async (query) => fromOpenLibrary(await get(`${OL}/search.json?${new URLSearchParams({ q: query, limit: '12', fields: `key,title,author_name,cover_i,first_publish_year,${SERIES},editions,editions.title,editions.publisher,editions.publish_date,editions.isbn,editions.cover_i` })}`, UA));
   // Sin los signos que el buscador interpreta como órdenes.
-  const words = q.replace(/[^\p{L}\p{N}\s]/gu, ' ').trim();
+  const words = wordsOf(q);
   if (!words) return [];
   const spanish = await find(`${words} language:spa`); // primero, ediciones en español
   return spanish.length ? spanish : find(words);

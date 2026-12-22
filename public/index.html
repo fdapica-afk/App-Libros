@@ -66,6 +66,11 @@
 </form></dialog>
 <dialog id="d-scan" aria-labelledby="c-h"><div class="scan"><h2 id="c-h">Escanear código de barras</h2><div class="cam"><video id="c-v" playsinline muted></video></div><p id="c-msg" role="status"></p><button data-close>Cancelar</button></div></dialog>
 
+<dialog id="d-vols" aria-labelledby="v-h"><form id="f-vols"><h2 id="v-h">Completar saga</h2><p id="v-p" role="status"></p>
+<div class="foot" id="v-all"><button type="button" data-all="have">Los tengo todos</button><button type="button" data-all="want">Quiero los que faltan</button></div>
+<div id="v-list"></div><p class="err" id="v-err" role="alert" hidden></p>
+<div class="foot"><button class="main" id="v-ok">Guardar</button><button type="button" data-close>Ahora no</button></div></form></dialog>
+
 <dialog id="d-rest" aria-labelledby="k-h"><form id="f-rest"><h2 id="k-h">Restaurar copia</h2><p id="k-p"></p><p class="err" id="k-err" role="alert" hidden></p><div class="foot"><button class="main" id="k-ok">Restaurar</button><button type="button" id="k-no" data-close>Cancelar</button></div></form></dialog>
 
 <dialog id="d-gift" aria-labelledby="g-h"><form id="f-gift" novalidate>
