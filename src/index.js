@@ -7,6 +7,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS books (lib TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (lib, id))`,
   `CREATE TABLE IF NOT EXISTS covers (id TEXT PRIMARY KEY, lib TEXT NOT NULL, body BLOB NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS claims (lib TEXT NOT NULL, item TEXT NOT NULL, title TEXT NOT NULL, who TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (lib, item))`,
+  `CREATE TABLE IF NOT EXISTS links (lib TEXT NOT NULL, role TEXT NOT NULL, sealed TEXT NOT NULL, PRIMARY KEY (lib, role))`,
 ];
 let ready;
 const init = (db) => (ready ??= db.batch(SCHEMA.map((s) => db.prepare(s))).catch((e) => { ready = undefined; throw e; }));
@@ -59,29 +60,99 @@ async function role(env, req, lib) {
   const h = key && (await hash(key));
   if (row && h === row.owner_hash) return { row, role: 'owner' };
   if (row && h === row.gift_hash) return { row, role: 'gift' };
+  // Quien administra ve lo mismo que quienes regalan; los libros solo los cambia su dueña o dueño.
+  if (row && key && (await isAdmin(env, key))) return { row, role: 'gift' };
   throw new Fail(403, 'Este enlace no es válido.');
 }
 
-async function admin(req, env, id, action) {
+// El móvil de quien administra guarda este pase, no la contraseña. Al cambiar ADMIN_KEY deja de valer.
+const adminPass = (env) => hash(`pase:${env.ADMIN_KEY}`);
+async function isAdmin(env, key) {
+  if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 8) return false;
+  return (await hash(key)) === (await hash(await adminPass(env)));
+}
+
+// Los enlaces se guardan cifrados con ADMIN_KEY para poder volver a mostrarlos.
+async function sealer(env) {
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`enlaces:${env.ADMIN_KEY}`));
+  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+const b64 = (u) => btoa(String.fromCharCode(...u));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function saveLink(env, lib, who, key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await sealer(env), new TextEncoder().encode(key));
+  return env.DB.prepare('INSERT OR REPLACE INTO links VALUES (?, ?, ?)').bind(lib, who, `${b64(iv)}.${b64(new Uint8Array(box))}`);
+}
+async function openLink(secret, sealed) {
+  try {
+    const [iv, box] = sealed.split('.').map(unb64);
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, secret, box));
+  } catch { return null; }
+}
+
+async function admin(req, env, area, id, action) {
+  const m = req.method, db = env.DB, key = bearer(req);
   if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 8) throw new Fail(503, 'Falta configurar ADMIN_KEY (mínimo 8 caracteres).');
-  if ((await hash(bearer(req))) !== (await hash(env.ADMIN_KEY))) throw new Fail(403, 'Contraseña incorrecta.');
-  if (!id && req.method === 'GET') {
-    const { results } = await env.DB.prepare('SELECT id, name, created FROM libraries ORDER BY created').all();
-    return json({ libraries: results });
+  if (area === 'login' && m === 'POST') {
+    const { password } = await body(req);
+    if (typeof password !== 'string' || (await hash(password)) !== (await hash(env.ADMIN_KEY))) throw new Fail(403, 'Contraseña incorrecta.');
+    return json({ pass: await adminPass(env) });
   }
-  const owner = newKey(), gift = newKey();
-  if (!id && req.method === 'POST') {
+  if (!(await isAdmin(env, key))) throw new Fail(403, 'Vuelve a entrar con la contraseña de administración.');
+  if (area !== 'libraries') throw new Fail(404, 'No encontrado.');
+
+  if (!id && m === 'GET') {
+    const [l, k, n] = await db.batch([
+      db.prepare('SELECT id, name, created FROM libraries ORDER BY created'),
+      db.prepare('SELECT lib, role, sealed FROM links'),
+      db.prepare("SELECT lib, json_extract(data, '$.status') AS status, count(*) AS n FROM books GROUP BY 1, 2"),
+    ]);
+    const secret = await sealer(env), links = {};
+    for (const x of k.results) (links[x.lib] ??= {})[x.role] = await openLink(secret, x.sealed);
+    const count = (lib, status) => n.results.find((x) => x.lib === lib && x.status === status)?.n || 0;
+    return json({ libraries: l.results.map((x) => ({ ...x, have: count(x.id, 'have'), want: count(x.id, 'want'), links: { owner: null, gift: null, ...links[x.id] } })) });
+  }
+  if (!id && m === 'POST') {
     const name = text((await body(req)).name, 80);
     if (!name) throw new Fail(400, 'Escribe un nombre.');
-    const lib = newKey().slice(0, 12);
-    await env.DB.prepare('INSERT INTO libraries VALUES (?, ?, ?, ?, ?)').bind(lib, name, await hash(owner), await hash(gift), Date.now()).run();
+    const lib = newKey().slice(0, 12), owner = newKey(), gift = newKey();
+    await db.batch([
+      db.prepare('INSERT INTO libraries VALUES (?, ?, ?, ?, ?)').bind(lib, name, await hash(owner), await hash(gift), Date.now()),
+      await saveLink(env, lib, 'owner', owner), await saveLink(env, lib, 'gift', gift),
+    ]);
     return json({ id: lib, name, owner, gift }, 201);
   }
-  if (id && action === 'keys' && req.method === 'POST') {
-    const row = await env.DB.prepare('SELECT name FROM libraries WHERE id = ?').bind(id).first();
-    if (!row) throw new Fail(404, 'No existe esa biblioteca.');
-    await env.DB.prepare('UPDATE libraries SET owner_hash = ?, gift_hash = ? WHERE id = ?').bind(await hash(owner), await hash(gift), id).run();
-    return json({ id, name: row.name, owner, gift });
+
+  const row = id && (await db.prepare('SELECT * FROM libraries WHERE id = ?').bind(id).first());
+  if (!row) throw new Fail(404, 'No existe esa biblioteca.');
+  if (!action && m === 'PATCH') {
+    const name = text((await body(req)).name, 80);
+    if (!name) throw new Fail(400, 'Escribe un nombre.');
+    await db.prepare('UPDATE libraries SET name = ? WHERE id = ?').bind(name, id).run();
+    return ok();
+  }
+  if (!action && m === 'DELETE') {
+    if (text((await body(req)).name, 80) !== row.name) throw new Fail(400, 'El nombre no coincide.');
+    await db.batch(['books', 'sagas', 'covers', 'claims', 'links'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ?`).bind(id))
+      .concat(db.prepare('DELETE FROM libraries WHERE id = ?').bind(id)));
+    return ok();
+  }
+  // Cambia un solo enlace: el anterior deja de funcionar y el otro sigue igual.
+  if (action === 'keys' && m === 'POST') {
+    const who = (await body(req)).role;
+    if (who !== 'owner' && who !== 'gift') throw new Fail(400, 'Enlace no válido.');
+    const fresh = newKey();
+    await db.batch([db.prepare(`UPDATE libraries SET ${who}_hash = ? WHERE id = ?`).bind(await hash(fresh), id), await saveLink(env, id, who, fresh)]);
+    return json({ key: fresh });
+  }
+  // Recupera un enlace creado antes de que se guardaran, si es uno de los que valen ahora.
+  if (action === 'links' && m === 'POST') {
+    const given = text((await body(req)).key, 100), h = await hash(given);
+    const who = h === row.owner_hash ? 'owner' : h === row.gift_hash ? 'gift' : null;
+    if (!who) throw new Fail(400, 'Ese enlace no es de esta biblioteca o ya no vale.');
+    await (await saveLink(env, id, who, given)).run();
+    return json({ role: who });
   }
   throw new Fail(404, 'No encontrado.');
 }
@@ -176,7 +247,7 @@ export default {
         throw new Fail(404, 'No hay portada.');
       }
       await init(env.DB);
-      if (area === 'admin' && a === 'libraries') return await admin(req, env, b, c);
+      if (area === 'admin') return await admin(req, env, a, b, c);
       if (area === 'lib' && a) return await library(req, env, a, b, c);
       if (area === 'covers' && a && req.method === 'GET') {
         const row = await env.DB.prepare('SELECT body FROM covers WHERE id = ?').bind(a).first();

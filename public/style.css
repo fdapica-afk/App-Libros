@@ -12,6 +12,11 @@ button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:va
 button:hover{border-color:currentColor}
 :focus-visible{outline:3px solid light-dark(#e8a100,#ffd15c);outline-offset:2px}
 .main{background:var(--accent);color:var(--onaccent);border-color:transparent;font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:8px;padding:6px 16px;font-weight:500;text-decoration:none}
+header .btn{background:none;color:#fff;border-color:#8fb6bb}
+.btn.main{background:var(--accent);color:var(--onaccent);border-color:transparent;font-weight:700}
+.link{display:grid;gap:8px;padding:14px 0;border-top:1px solid var(--line)}.link p{color:var(--soft)}
+.danger{color:var(--accent)}
 .wrap{max-width:1160px;margin:auto;padding-inline:max(16px,4vw)}
 header{background:var(--wall);color:#fff;padding-top:26px}
 .top{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap}

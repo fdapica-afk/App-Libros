@@ -2,7 +2,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { unstable_dev } from 'wrangler';
 
-let w;
+let w, pass;
 const call = async (path, { key, method = 'GET', body } = {}) => {
   const r = await w.fetch('/api' + path, { method, headers: key ? { authorization: 'Bearer ' + key } : {}, body: body && (body instanceof Uint8Array ? body : JSON.stringify(body)) });
   const text = await r.text();
@@ -10,10 +10,11 @@ const call = async (path, { key, method = 'GET', body } = {}) => {
 };
 const book = (o) => ({ title: 'Circe', status: 'want', edition: 'normal', ...o });
 before(async () => {
-  w = await unstable_dev('src/index.js', { config: 'wrangler.jsonc', vars: { ADMIN_KEY: 'clave-de-prueba' }, persist: false, logLevel: 'error', experimental: { disableExperimentalWarning: true } });
+  w = await unstable_dev('src/index.js', { config: 'wrangler.jsonc', vars: { ADMIN_KEY: 'clave ñ@#€ de prueba' }, persist: false, logLevel: 'error', experimental: { disableExperimentalWarning: true } });
+  pass = (await call('/admin/login', { method: 'POST', body: { password: 'clave ñ@#€ de prueba' } })).json().pass;
 });
 after(() => w?.stop());
-const create = async (name) => (await call('/admin/libraries', { key: 'clave-de-prueba', method: 'POST', body: { name } })).json();
+const create = async (name) => (await call('/admin/libraries', { key: pass, method: 'POST', body: { name } })).json();
 
 test('solo la contraseña de administración crea bibliotecas', async () => {
   assert.equal((await call('/admin/libraries', { method: 'POST', body: { name: 'x' } })).status, 403);
@@ -52,11 +53,47 @@ test('el enlace de regalos no puede cambiar libros y las bibliotecas están sepa
   assert.equal((await call(`/lib/${b.id}`, { key: b.owner })).json().books.length, 0);
 });
 
-test('cambiar los enlaces anula los anteriores', async () => {
-  const a = await create('C');
-  const n = (await call(`/admin/libraries/${a.id}/keys`, { key: 'clave-de-prueba', method: 'POST', body: {} })).json();
+test('la contraseña mala no entra y el pase no es la contraseña', async () => {
+  assert.equal((await call('/admin/login', { method: 'POST', body: { password: 'otra' } })).status, 403);
+  assert.match(pass, /^[0-9a-f]{64}$/);
+});
+
+test('ni la dueña ni quien regala pueden administrar', async () => {
+  const a = await create('Privada');
+  for (const key of [a.owner, a.gift, undefined]) {
+    assert.equal((await call('/admin/libraries', { key })).status, 403);
+    assert.equal((await call('/admin/libraries/' + a.id, { key, method: 'DELETE', body: { name: 'Privada' } })).status, 403);
+    assert.equal((await call(`/admin/libraries/${a.id}/keys`, { key, method: 'POST', body: { role: 'gift' } })).status, 403);
+  }
+  assert.equal((await call('/lib/' + a.id, { key: a.owner })).json().links, undefined);
+});
+
+test('quien administra ve la biblioteca, sus enlaces y los renueva por separado', async () => {
+  const a = await create('C'), one = async () => (await call('/admin/libraries', { key: pass })).json().libraries.find((l) => l.id === a.id);
+  assert.deepEqual((await one()).links, { owner: a.owner, gift: a.gift });
+  assert.equal((await call('/lib/' + a.id, { key: pass })).json().role, 'gift');
+  assert.equal((await call(`/lib/${a.id}/books/x`, { key: pass, method: 'PUT', body: book() })).status, 403);
+  await call(`/lib/${a.id}/books/x`, { key: a.owner, method: 'PUT', body: book() });
+  assert.equal((await one()).want, 1);
+
+  const { key } = (await call(`/admin/libraries/${a.id}/keys`, { key: pass, method: 'POST', body: { role: 'gift' } })).json();
+  assert.equal((await call('/lib/' + a.id, { key: a.gift })).status, 403);
+  assert.equal((await call('/lib/' + a.id, { key })).json().role, 'gift');
+  assert.equal((await call('/lib/' + a.id, { key: a.owner })).json().role, 'owner');
+
+  assert.equal((await call(`/admin/libraries/${a.id}/links`, { key: pass, method: 'POST', body: { key: a.gift } })).status, 400);
+  assert.equal((await call(`/admin/libraries/${a.id}/links`, { key: pass, method: 'POST', body: { key: a.owner } })).json().role, 'owner');
+  await call('/admin/libraries/' + a.id, { key: pass, method: 'PATCH', body: { name: 'Nueva' } });
+  assert.equal((await one()).name, 'Nueva');
+});
+
+test('eliminar pide el nombre y solo borra esa biblioteca', async () => {
+  const a = await create('Borrar'), b = await create('Quedar');
+  await call(`/lib/${b.id}/books/x`, { key: b.owner, method: 'PUT', body: book() });
+  assert.equal((await call('/admin/libraries/' + a.id, { key: pass, method: 'DELETE', body: { name: 'otro' } })).status, 400);
+  assert.equal((await call('/admin/libraries/' + a.id, { key: pass, method: 'DELETE', body: { name: 'Borrar' } })).status, 200);
   assert.equal((await call('/lib/' + a.id, { key: a.owner })).status, 403);
-  assert.equal((await call('/lib/' + a.id, { key: n.gift })).json().role, 'gift');
+  assert.equal((await call('/lib/' + b.id, { key: b.owner })).json().books.length, 1);
 });
 
 test('valida los datos y guarda portadas JPG', async () => {

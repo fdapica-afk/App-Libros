@@ -181,9 +181,14 @@ async function load(){if(writes||busy)return;try{const d=await api('');if(writes
     if(!ready){ro=d.role!=='owner';document.body.classList.toggle('ro',ro);if(ro&&!moved)tab='want';$('name').textContent=document.title=d.name}
     ready=true;note('');render()}
   catch(e){note(e.status===403?'Este enlace ya no es válido. Pide uno nuevo a quien te lo pasó.':e.message)}}
-function enter(){const m=/^#?([\w-]+)\.(\w+)$/.exec(location.hash||store('last')||'');
-  if(!m)return note('Abre la app con el enlace que te han enviado.');
-  [,lib,key]=m;store('last',lib+'.'+key);if(!location.hash)history.replaceState(null,'','#'+lib+'.'+key);ready=false;books=[];sagas=[];claims=[];render();load()}
+function enter(){const pass=store('admin');$('mine').hidden=!pass;
+  const m=/^#?([\w-]+)(?:\.(\w+))?$/.exec(location.hash||store('last')||'');
+  if(!m&&pass)return location.replace('admin.html');
+  if(!m||!(m[2]||pass))return note('Abre la app con el enlace que te han enviado.');
+  const link=m[1]+(m[2]?'.'+m[2]:'');lib=m[1];key=m[2]||pass;store('last',link);if(!location.hash)history.replaceState(null,'','#'+link);
+  // En el móvil de quien administra, un enlace abierto queda guardado en «Mis bibliotecas».
+  if(pass&&m[2])fetch(`/api/admin/libraries/${lib}/links`,{method:'POST',headers:{authorization:'Bearer '+pass,'content-type':'application/json'},body:JSON.stringify({key})}).catch(()=>{});
+  ready=false;books=[];sagas=[];claims=[];render();load()}
 // Si una portada no carga, se ve la tapa de color en su lugar.
 document.addEventListener('error',e=>{const i=e.target;if(i.tagName!=='IMG'||!i.classList.contains('cov'))return;const s=document.createElement('span');s.className='cov';s.style.cssText=i.style.cssText||'--c:#12525e;--t:#fff';s.textContent=i.alt.replace(/^Portada( de )?/,'');i.replaceWith(s)},true);
 addEventListener('hashchange',enter);

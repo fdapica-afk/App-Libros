@@ -9,7 +9,7 @@ App web para el móvil: los libros que tengo, los que quiero, su edición (norma
 | De la persona dueña | Añadir, editar y borrar libros y sagas | Saber si algo está reservado: el servidor no le envía ese dato |
 | De regalos | Ver todo, reservar un libro y quitar reservas | Cambiar los libros |
 
-Quien tiene un enlace entra sin cuenta ni contraseña, así que trátalos como una llave. **No pases el enlace de regalos a la persona dueña.** Si se escapa, cambia los enlaces en `/admin.html`.
+Quien tiene un enlace entra sin cuenta ni contraseña, así que trátalos como una llave. **No pases el enlace de regalos a la persona dueña.** Si se escapa, crea uno nuevo en **Mis bibliotecas**.
 
 ## Ponerla en marcha
 
@@ -17,9 +17,9 @@ Quien tiene un enlace entra sin cuenta ni contraseña, así que trátalos como u
 2. En **Workers & Pages**, pulsa **Create application**, elige **GitHub** y selecciona `App-Libros`.
 3. Deja el nombre `app-libros` y pulsa **Save and Deploy**. La base de datos se crea sola en el primer despliegue.
 4. En el Worker, entra en **Settings → Variables and Secrets → Add**, elige el tipo **Secret**, ponle de nombre `ADMIN_KEY` y como valor una contraseña larga. Pulsa **Deploy**.
-5. Abre `https://<tu dirección>.workers.dev/admin.html`, entra con esa contraseña y crea la biblioteca. Guarda los dos enlaces.
+5. Abre `https://<tu dirección>.workers.dev/admin.html`, entra con esa contraseña y crea la biblioteca. Ese dispositivo recordará la sesión.
 
-Para otra persona, crea otra biblioteca en la misma página. Cada una tiene sus propios enlaces.
+Desde **Mis bibliotecas** (`/admin.html`) se crean otras bibliotecas, se cambian nombres, se comparten o renuevan los enlaces y se eliminan bibliotecas. Las demás personas no ven esa pantalla. Si cambias `ADMIN_KEY`, los enlaces repartidos siguen funcionando, pero habrá que volver a entrar y a pegarlos en **Mis bibliotecas**.
 
 ### Búsqueda de libros
 
