@@ -1,4 +1,5 @@
 import { search } from './search.js';
+import { remoteCover } from './covers.js';
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS libraries (id TEXT PRIMARY KEY, name TEXT NOT NULL, owner_hash TEXT NOT NULL, gift_hash TEXT NOT NULL, created INTEGER NOT NULL)`,
@@ -169,6 +170,11 @@ export default {
     try {
       const [, api, area, a, b, c] = new URL(req.url).pathname.split('/').map(decodeURIComponent);
       if (api !== 'api') return env.ASSETS.fetch(req);
+      if (area === 'img' && req.method === 'GET') {
+        const img = await remoteCover(new URL(req.url).searchParams.get('u') || '').catch((e) => { console.warn(`portada: ${e.message}`); return null; });
+        if (img) return img;
+        throw new Fail(404, 'No hay portada.');
+      }
       await init(env.DB);
       if (area === 'admin' && a === 'libraries') return await admin(req, env, b, c);
       if (area === 'lib' && a) return await library(req, env, a, b, c);

@@ -8,7 +8,8 @@ const sagaOf=b=>b.sagaId?sagas.find(s=>s.id===b.sagaId):null;
 const col=k=>PAL[[...fold(k)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7)%PAL.length];
 const colOf=b=>{const s=sagaOf(b);return col(s?s.name:(b.title||'')+(b.author||''))};
 const okCover=u=>/^(https:\/\/(books\.google\.com|covers\.openlibrary\.org)\/|\/api\/covers\/)/.test(u||'')?u:'';
-const cover=b=>okCover(b.cover)?`<img class="cov" loading="lazy" referrerpolicy="no-referrer" src="${esc(b.cover)}" alt="Portada de ${esc(nameOf(b))}" style="${css(b)}">`:`<span class="cov" aria-hidden="true" style="${css(b)}">${esc(nameOf(b))}</span>`;
+const imgSrc=u=>/^https:/.test(u)?'/api/img?u='+encodeURIComponent(u):u;
+const cover=b=>okCover(b.cover)?`<img class="cov" loading="lazy" referrerpolicy="no-referrer" src="${esc(imgSrc(b.cover))}" alt="Portada de ${esc(nameOf(b))}" style="${css(b)}">`:`<span class="cov" aria-hidden="true" style="${css(b)}">${esc(nameOf(b))}</span>`;
 const itemKey=b=>sagaOf(b)?`s:${b.sagaId}:${b.vol}`:`b:${b.id}`;
 const claimOf=k=>claims.find(c=>c.item===k);
 const giftBtn=(k,t)=>{if(!ro)return '';const c=claimOf(k);return c?`<span class="res">Lo regala ${esc(c.who)}</span><button data-free="${esc(k)}" aria-label="Quitar la reserva de ${esc(t)}">Quitar</button>`:`<button class="main" data-give="${esc(k)}" data-t="${esc(t)}" aria-label="Regalar ${esc(t)}">Lo regalo yo</button>`};
@@ -83,7 +84,7 @@ function can(){if(ro)return false;if(ready)return true;toast('Tus libros aún no
 function setForm(v){const f=$('f-book').elements;for(const k in v)if(f[k])f[k].value=v[k];sync()}
 const getForm=()=>Object.fromEntries(new FormData($('f-book')));
 function sync(){const g=getForm(),sg=g.type==='saga';$('sagabox').hidden=!sg;$('l-none').hidden=!sg;if(!sg&&g.status==='none')$('b-want').checked=true}
-function drawPic(){$('p-box').innerHTML=pic.src?`<img class="cov" referrerpolicy="no-referrer" src="${esc(pic.src)}" alt="Portada">`:'';$('p-txt').textContent=pic.src?'Cambiar portada':'Añadir portada';$('p-del').hidden=!pic.src}
+function drawPic(){$('p-box').innerHTML=pic.src?`<img class="cov" referrerpolicy="no-referrer" src="${esc(imgSrc(pic.src))}" alt="Portada">`:'';$('p-txt').textContent=pic.src?'Cambiar portada':'Añadir portada';$('p-del').hidden=!pic.src}
 function setPic(src,blob=null){if(pic.blob)URL.revokeObjectURL(pic.src);pic={src:src||'',blob};$('p-file').value='';drawPic()}
 $('p-del').onclick=()=>setPic('');
 $('p-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('b-err').hidden=true;try{const m=await createImageBitmap(f),k=Math.min(1,700/Math.max(m.width,m.height)),c=document.createElement('canvas');c.width=Math.round(m.width*k);c.height=Math.round(m.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(m,0,0,c.width,c.height);const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));if(!bl)throw 0;setPic(URL.createObjectURL(bl),bl)}catch{err('b-err','No se ha podido abrir esa imagen. Prueba con una foto JPG o PNG.')}};
@@ -168,7 +169,7 @@ let asked=0;
 async function find(){const q=$('b-find').value.trim(),n=++asked,m=t=>{$('b-msg').textContent=t;$('b-msg').hidden=!t};
   if(q.length<3)return m('Escribe al menos tres letras.');$('hits').innerHTML='';m('Buscando…');
   try{const j=await api('/search?q='+encodeURIComponent(q));if(n!==asked)return;hits=j.results;m(hits.length?'':'No hemos encontrado nada. Prueba con el ISBN o rellena la ficha a mano.');
-    $('hits').innerHTML=hits.map((b,i)=>`<button type="button" class="hit" data-hit="${i}">${okCover(b.cover)?`<img class="cov" loading="lazy" referrerpolicy="no-referrer" src="${esc(b.cover)}" alt="">`:'<span class="cov" style="--c:#12525e;--t:#fff"></span>'}<span><b>${esc(b.title)}</b><small>${esc([b.author,b.publisher,b.year].filter(Boolean).join(' · '))}</small></span></button>`).join('')}
+    $('hits').innerHTML=hits.map((b,i)=>`<button type="button" class="hit" data-hit="${i}">${okCover(b.cover)?`<img class="cov" loading="lazy" referrerpolicy="no-referrer" src="${esc(imgSrc(b.cover))}" alt="">`:'<span class="cov" style="--c:#12525e;--t:#fff"></span>'}<span><b>${esc(b.title)}</b><small>${esc([b.author,b.publisher,b.year].filter(Boolean).join(' · '))}</small></span></button>`).join('')}
   catch(e){if(n===asked)m(e.status===500?'La búsqueda no responde ahora. Puedes rellenar la ficha a mano.':e.message)}}
 $('b-go').onclick=find;$('b-find').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find()}});
 function useHit(b){if(!b)return;const g=getForm(),s=b.saga&&sagas.find(x=>fold(x.name)===fold(b.saga));
@@ -183,6 +184,8 @@ async function load(){if(writes||busy)return;try{const d=await api('');if(writes
 function enter(){const m=/^#?([\w-]+)\.(\w+)$/.exec(location.hash||store('last')||'');
   if(!m)return note('Abre la app con el enlace que te han enviado.');
   [,lib,key]=m;store('last',lib+'.'+key);if(!location.hash)history.replaceState(null,'','#'+lib+'.'+key);ready=false;books=[];sagas=[];claims=[];render();load()}
+// Si una portada no carga, se ve la tapa de color en su lugar.
+document.addEventListener('error',e=>{const i=e.target;if(i.tagName!=='IMG'||!i.classList.contains('cov'))return;const s=document.createElement('span');s.className='cov';s.style.cssText=i.style.cssText||'--c:#12525e;--t:#fff';s.textContent=i.alt.replace(/^Portada( de )?/,'');i.replaceWith(s)},true);
 addEventListener('hashchange',enter);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready&&!document.querySelector('dialog[open]'))load()});
 enter();
