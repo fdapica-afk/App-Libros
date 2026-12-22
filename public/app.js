@@ -70,12 +70,19 @@ function bookView(){const r=rows();
   return `<ul>${r.slice(0,shown).map(b=>`<li class="row">${cover(b)}<div class="info"><strong>${esc(nameOf(b))}</strong><small>${esc(meta(b))}</small>${tab==='want'&&PRIO[b.prio]?`<small class="${b.prio===3?'love':''}">${PRIO[b.prio][ro?1:0]}</small>`:''}${tab==='have'?mine(b):''}${b.notes?`<small>${esc(b.notes)}</small>`:''}${b.description?`<details class="syn"><summary>Sinopsis</summary><p>${esc(b.description)}</p></details>`:''}${tab==='want'?shops(b,nameOf(b)):''}</div><div class="acts">${tab==='have'&&b.loan?`<button class="own" data-back="${esc(b.id)}" aria-label="${esc(nameOf(b))}: ya me lo han devuelto">Ya me lo han devuelto</button>`:''}${tab==='want'?giftBtn(itemKey(b),nameOf(b)):''}${tab==='want'?`<button class="own" data-got="${esc(b.id)}">Ya lo tengo</button>`:''}<button class="own" data-b="${esc(b.id)}" aria-label="Editar ${esc(nameOf(b))}">Editar</button></div></li>`).join('')}</ul>${r.length>shown?`<p style="padding-top:16px"><button data-more>Ver más (${r.length-shown})</button></p>`:''}`}
 function giftView(){if(!claims.length)return '<div class="empty"><h2>Nadie ha reservado nada todavía</h2><p>Entra en Quiero o en Sagas y pulsa «Lo regalo yo» en el libro que vayas a comprar.</p></div>';
   return `<ul>${[...claims].sort((a,b)=>b.created-a.created).map(c=>{const b=books.find(b=>itemKey(b)===c.item),t=b?nameOf(b):c.title||'Libro';return `<li class="row">${cover(b||{title:t})}<div class="info"><strong>${esc(t)}</strong><small>${esc(b?meta(b):'')}</small>${b?.status==='have'?'<small class="res">Ya lo tiene en su estantería</small>':shops(b,t)}</div><div class="acts">${giftBtn(c.item,t)}</div></li>`}).join('')}</ul>`}
+// Selección múltiple: se tocan los tomos que se tienen y se guardan juntos. «picked» solo guarda lo que cambia.
+const picked=new Map();
+const chosen=(s,n,b)=>(st(b)==='have')!==!!picked.get(s.id)?.has(n);
+function picker(s,v){const n=v.filter(([x,b])=>chosen(s,x,b)).length,ch=v.filter(([x])=>picked.get(s.id)?.has(x)).length;
+  return `<div class="picker"><p>Toca los que tienes y pulsa Guardar.</p><div class="chips" role="group" aria-label="Tomos que tienes">${v.map(([x,b])=>`<button data-pick="${esc(num(x))}" aria-pressed="${chosen(s,x,b)}"><b>${esc(num(x))}</b>${b?.title?` ${esc(b.title)}`:''}</button>`).join('')}</div>
+   <div class="foot"><button class="main" data-psave ${ch?'':'disabled'}>Guardar</button><button data-pall>Marcar todos</button></div><p role="status">${n===1?'1 marcado':`${n} marcados`} de ${v.length}${ch?', sin guardar':''}</p></div>
+   <div class="each"><p>Para apuntar los que quieres, cambia cada tomo aquí:</p><button data-bulk>Quiero los que faltan</button></div>`}
 function sagaView(){const r=sagaRows();
   if(!r.length)return sagas.length?'<div class="empty"><h2>Nada coincide</h2><p>Prueba con otra búsqueda o quita los filtros.</p><button data-clear>Quitar filtros</button></div>':'<div class="empty"><h2>Todavía no hay sagas</h2><p class="own">Crea una con su número de tomos, marca los que tienes y verás los huecos de los que te faltan.</p><button class="main own" data-news>Nueva saga</button></div>';
   return r.map(({s,v,miss,have,full})=>{const id=esc(s.id);
    const P=ro?'Le':'Te',m=full?'Saga completa.':!v.length?(ro?'Aún no hay tomos apuntados.':'Edita la saga para indicar cuántos tomos tiene.'):miss.length?`${P} falta${miss.length>1?'n':''} ${miss.length>1?'los tomos':'el tomo'} <b>${miss.map(x=>esc(num(x[0]))).join(', ')}</b>.`:(ro?'Tiene todos los tomos apuntados.':'Tienes todos los tomos apuntados. Indica el total para saber si falta alguno.');
    return `<section class="saga" data-id="${id}"><div class="shead"><div><h3>${esc(s.name)}</h3><p>${esc([s.author,`${ro?'Tiene':'Tienes'} ${have}${s.total?` de ${v.length}`:', total sin indicar'}`].filter(Boolean).join(' · '))}</p></div><div class="acts own"><button data-comp="${id}" aria-label="Completar saga ${esc(s.name)}">Completar</button><button data-es="${id}" aria-label="Editar saga ${esc(s.name)}">Editar</button></div></div><p class="miss">${m}</p>
-   ${v.length?`<div class="shelf">${v.map(([n,b])=>spine(b,n,s.id)).join('')}</div><details data-d="${id}" ${open.has(s.id)?'open':''}><summary>${ro?'Ver tomos':'Marcar tomos'}</summary>${v.map(([n,b])=>`<div class="vol"><span><b>${esc(num(n))}</b> ${esc(b?.title||'')}${b&&b.status!=='none'&&b.edition!=='normal'?` <small>(${esc(ED[b.edition])})</small>`:''}</span>${ro?`<span class="acts" style="flex:none">${{have:'Lo tiene',want:'Lo quiere',none:'Le falta'}[st(b)]} ${st(b)==='have'?'':giftBtn(`s:${s.id}:${n}`,b?.title||`${s.name}, tomo ${n}`)}</span>${st(b)==='have'?'':shops(b||{edition:'normal',sagaId:s.id,title:`${s.name} ${n}`},'')}`:''}<div class="seg own" role="group" aria-label="Tomo ${esc(num(n))}">${[['have','Tengo'],['want','Quiero'],['none','Falta']].map(([k,l])=>`<button data-k="${id}|${n}|${k}" aria-pressed="${st(b)===k}">${l}</button>`).join('')}</div></div>`).join('')}</details>`:''}</section>`}).join('')}
+   ${v.length?`<div class="shelf">${v.map(([n,b])=>spine(b,n,s.id)).join('')}</div><details data-d="${id}" ${open.has(s.id)?'open':''}><summary>${ro?'Ver tomos':'Marcar tomos'}</summary>${ro?'':picker(s,v)}${v.map(([n,b])=>`<div class="vol"><span><b>${esc(num(n))}</b> ${esc(b?.title||'')}${b&&b.status!=='none'&&b.edition!=='normal'?` <small>(${esc(ED[b.edition])})</small>`:''}</span>${ro?`<span class="acts" style="flex:none">${{have:'Lo tiene',want:'Lo quiere',none:'Le falta'}[st(b)]} ${st(b)==='have'?'':giftBtn(`s:${s.id}:${n}`,b?.title||`${s.name}, tomo ${n}`)}</span>${st(b)==='have'?'':shops(b||{edition:'normal',sagaId:s.id,title:`${s.name} ${n}`},'')}`:''}<div class="seg own" role="group" aria-label="Tomo ${esc(num(n))}">${[['have','Tengo'],['want','Quiero'],['none','Falta']].map(([k,l])=>`<button data-k="${id}|${n}|${k}" aria-pressed="${st(b)===k}">${l}</button>`).join('')}</div></div>`).join('')}</details>`:''}</section>`}).join('')}
 
 const strip=({id,...d})=>d;
 async function api(path,method='GET',data){const blob=data instanceof Blob;let r;
@@ -160,10 +167,12 @@ async function complete(s,auto,from){if(!s)return;const n=++volN,show=()=>{if(!$
   if(!r.volumes.length||(auto&&!rest.length)){if(!auto)$('v-p').textContent=from?'No hemos encontrado los tomos de esta saga.':'No hemos encontrado los tomos de esta saga. Pulsa Editar en la saga e indica cuántos tiene: así también verás los que faltan.';return}
   drawVols(s,r.volumes);show()}
 function drawVols(s,list){const at=v=>s.id?books.find(b=>b.sagaId===s.id&&b.vol===v):null,r={volumes:list};
-  vols={s,list};$('v-h').textContent=s.name;$('v-l-name').hidden=!!s.id;$('v-name').value=s.name;$('v-p').textContent=`Hemos encontrado ${r.volumes.length} tomos. Marca los que tienes o quieres; los demás saldrán como que faltan. Revisa los títulos, porque alguno puede venir mal.`;
+  vols={s,list};$('v-h').textContent=s.name;$('v-l-name').hidden=!!s.id;$('v-name').value=s.name;$('v-p').textContent=`Hemos encontrado ${r.volumes.length} tomos. Toca los que tienes y pulsa Guardar; los demás saldrán como que faltan. Revisa los títulos, porque alguno puede venir mal.`;
   $('v-list').innerHTML=r.volumes.map((v,i)=>{const b=at(v.vol),c=st(b),t=b?.title||v.title;return `<div class="pick">${cover({title:t,cover:b?.cover||v.cover})}<div><b>${esc(num(v.vol))}. ${esc(t)}</b>${b?.title||v.translated?'':' <small>(título original)</small>'}</div><div class="opts" role="radiogroup" aria-label="Tomo ${esc(num(v.vol))}">${[['have','Tengo'],['want','Quiero'],['none','Falta']].map(([k,l])=>`<label><input type="radio" name="v${i}" value="${k}" ${c===k?'checked':''}><span>${l}</span></label>`).join('')}</div></div>`}).join('');
   $('v-all').hidden=$('v-ok').hidden=false}
 $('v-all').onclick=e=>{const k=e.target.dataset.all;if(k)for(const i of $('v-list').querySelectorAll('.opts')){const now=i.querySelector(':checked')?.value;if(k==='have'||now==='none')i.querySelector(`[value=${k}]`).checked=true}};
+// Tocar la portada o el título marca o desmarca «Tengo».
+$('v-list').onclick=e=>{const p=e.target.closest('.pick');if(!p||e.target.closest('.opts'))return;const h=p.querySelector('[value=have]');(h.checked?p.querySelector('[value=none]'):h).checked=true};
 $('f-vols').addEventListener('submit',async e=>{e.preventDefault();if(busy||!vols||!can())return;$('v-err').hidden=true;
   if(!vols.s.id){const name=$('v-name').value.trim();if(!name)return err('v-err','Escribe el nombre de la saga.');
     const same=sagas.find(x=>fold(x.name)===fold(name));if(same){drawVols(same,vols.list);return err('v-err','Ya tenías esta saga. Revisa las marcas y pulsa Guardar.')}
@@ -181,14 +190,31 @@ $('f-vols').addEventListener('submit',async e=>{e.preventDefault();if(busy||!vol
   $('d-vols').close();tab='sagas';open.add(s.id);render();toast('Saga completada.')});
 $('d-vols').addEventListener('close',()=>{volN++;vols=null});
 
-const lock=new Set();
-async function mark(sid,vol,status){if(!can())return;const k=sid+vol;if(lock.has(k))return;lock.add(k);
-  const s=sagas.find(x=>x.id===sid),b=books.find(x=>x.sagaId===sid&&x.vol===vol);
-  if(s&&st(b)!==status)await put('books',b?b.id:nid('books'),b?{...strip(b),status}:{title:'',author:s.author||'',status,edition:'normal',sagaId:sid,vol,notes:'',created:Date.now()});
-  lock.delete(k)}
+// Las marcas se ven al momento y se guardan por detrás, así se pueden tocar varias seguidas.
+const saving=new Map();
+async function push(id,before){if(saving.has(id))return saving.get(id);
+  const job=(async()=>{writes++;try{for(;;){const now=JSON.stringify(strip(books.find(b=>b.id===id)));await api('/books/'+id,'PUT',JSON.parse(now));const cur=books.find(b=>b.id===id);if(!cur||JSON.stringify(strip(cur))===now)return true}}
+    catch{books=[...books.filter(b=>b.id!==id),...(before?[before]:[])];return false}finally{writes--;saving.delete(id)}})();
+  saving.set(id,job);return job}
+async function mark(sid,list){if(!can())return;const s=sagas.find(x=>x.id===sid),jobs=[];if(!s)return;
+  for(const[vol,status]of list){const b=books.find(x=>x.sagaId===sid&&x.vol===vol);if(st(b)===status)continue;
+    const n=b?{...b,status}:{id:nid(),title:'',author:s.author||'',status,edition:'normal',sagaId:sid,vol,notes:'',created:Date.now()};
+    books=[...books.filter(x=>x.id!==n.id),n];jobs.push([n.id,b])}
+  const set=picked.get(sid);if(set)for(const[v]of list)set.delete(v);
+  render();let bad=0;for(let i=0;i<jobs.length;i+=6)bad+=(await Promise.all(jobs.slice(i,i+6).map(([id,b])=>push(id,b)))).filter(x=>!x).length;
+  if(bad){render();toast(bad===1?'Un tomo no se ha podido guardar. Inténtalo de nuevo.':`${bad} tomos no se han podido guardar. Inténtalo de nuevo.`)}}
+// Cambia varios tomos a la vez y deja deshacerlo.
+function markAll(sid,next,msg){const s=sagas.find(x=>x.id===sid),was=slots(s).filter(([v])=>next.some(n=>n[0]===v)).map(([v,b])=>[v,st(b)]);mark(sid,next);toast(msg,()=>mark(sid,was))}
+function pickTap(d,sid){const s=sagas.find(x=>x.id===sid);if(!s||!can())return;const set=picked.get(sid)||new Set(),all=slots(s);picked.set(sid,set);
+  if(d.pick!=null){const v=+d.pick;set.has(v)?set.delete(v):set.add(v)}
+  else if(d.pall!=null){set.clear();for(const[v,b]of all)if(st(b)!=='have')set.add(v)}
+  else if(d.bulk!=null){const next=all.filter(([,b])=>st(b)==='none').map(([v])=>[v,'want']);return next.length?markAll(sid,next,'Los que faltaban están ahora en «Quiero».'):toast('No falta ningún tomo por marcar.')}
+  else{const next=all.filter(([v])=>set.has(v)).map(([v,b])=>[v,st(b)==='have'?'none':'have']);return next.length&&markAll(sid,next,'Guardado.')}
+  render()}
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(d.tab){moved=true;tab=d.tab;shown=200;render()}
-  else if(d.k){const[a,v,s]=d.k.split('|');mark(a,+v,s)}
+  else if(d.k){const[a,v,s]=d.k.split('|');mark(a,[[+v,s]])}
+  else if(d.pick!=null||d.pall!=null||d.psave!=null||d.bulk!=null)pickTap(d,t.closest('.saga').dataset.id)
   else if(d.b){const b=books.find(x=>x.id===d.b);if(b&&ro)toast([nameOf(b),b.author].filter(Boolean).join(', '));else if(b&&can())openBook(b)}
   else if(d.slot){const[a,v]=d.slot.split('|'),s=sagas.find(x=>x.id===a);if(s&&can())openBook(null,{status:'have',type:'saga',sname:s.name,total:s.total||'',vol:num(v),author:s.author||''})}
   else if(d.es){const s=sagas.find(x=>x.id===d.es);if(s&&can())openSaga(s)}
