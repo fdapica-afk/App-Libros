@@ -8,6 +8,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS books (lib TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (lib, id))`,
   `CREATE TABLE IF NOT EXISTS covers (id TEXT PRIMARY KEY, lib TEXT NOT NULL, body BLOB NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS claims (lib TEXT NOT NULL, item TEXT NOT NULL, title TEXT NOT NULL, who TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (lib, item))`,
+  // Estado y nota de cada reserva. Va aparte para no tocar las reservas que ya existían.
+  `CREATE TABLE IF NOT EXISTS claim_info (lib TEXT NOT NULL, item TEXT NOT NULL, state TEXT NOT NULL, note TEXT NOT NULL, PRIMARY KEY (lib, item))`,
+  `CREATE TABLE IF NOT EXISTS dates (lib TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, day TEXT NOT NULL, yearly INTEGER NOT NULL, PRIMARY KEY (lib, id))`,
   `CREATE TABLE IF NOT EXISTS links (lib TEXT NOT NULL, role TEXT NOT NULL, sealed TEXT NOT NULL, PRIMARY KEY (lib, role))`,
 ];
 let ready;
@@ -35,6 +38,7 @@ async function body(req) {
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const ID = /^[\w-]{1,64}$/;
 const number = (v, min, max) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
+const realDay = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v) ? v : null);
 const COVER = /^(https:\/\/(books\.google\.com|covers\.openlibrary\.org)\/|\/api\/covers\/[\w-]+$)/;
 
 // Lectura y préstamos son privados: el enlace de regalos no los recibe.
@@ -47,7 +51,7 @@ function cleanLoan(v) {
 // `old` completa lo que no mande una versión anterior de la app que siga abierta.
 function cleanBook(given, old) {
   const d = { ...given };
-  for (const k of ['prio', ...PRIVATE]) if (d[k] === undefined) d[k] = old?.[k];
+  for (const k of ['prio', 'release', ...PRIVATE]) if (d[k] === undefined) d[k] = old?.[k];
   const sagaId = typeof d.sagaId === 'string' && ID.test(d.sagaId) ? d.sagaId : null;
   const vol = sagaId ? number(d.vol, 0, 999) : null;
   if (sagaId && vol === null) throw new Fail(400, 'Indica el número de tomo.');
@@ -60,7 +64,7 @@ function cleanBook(given, old) {
     status: d.status, edition: d.edition, sagaId, vol,
     prio: [1, 2, 3].includes(d.prio) ? d.prio : 2, read: ['reading', 'read'].includes(d.read) ? d.read : '',
     rating: Number.isInteger(d.rating) ? number(d.rating, 1, 5) : null, review: text(d.review, 2000), loan: cleanLoan(d.loan),
-    cover: COVER.test(cover) ? cover : null, created: number(d.created, 0, 1e14) ?? Date.now(),
+    release: realDay(d.release), cover: COVER.test(cover) ? cover : null, created: number(d.created, 0, 1e14) ?? Date.now(),
   };
 }
 
@@ -147,7 +151,7 @@ async function admin(req, env, area, id, action) {
   }
   if (!action && m === 'DELETE') {
     if (text((await body(req)).name, 80) !== row.name) throw new Fail(400, 'El nombre no coincide.');
-    await db.batch(['books', 'sagas', 'covers', 'claims', 'links'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ?`).bind(id))
+    await db.batch(['books', 'sagas', 'covers', 'claims', 'claim_info', 'dates', 'links'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ?`).bind(id))
       .concat(db.prepare('DELETE FROM libraries WHERE id = ?').bind(id)));
     return ok();
   }
@@ -182,22 +186,55 @@ async function library(req, env, lib, kind, id) {
     const out = { name: row.name, role: who, books: b.results.map((x) => ({ ...JSON.parse(x.data), id: x.id })), sagas: s.results };
     // Las reservas solo se leen y se envían con el enlace de regalos.
     if (who === 'gift') for (const b of out.books) for (const k of PRIVATE) delete b[k];
-    if (who === 'gift') out.claims = (await db.prepare('SELECT item, title, who, created FROM claims WHERE lib = ?').bind(lib).all()).results;
+    if (who === 'gift') {
+      const [c, f] = await db.batch([
+        db.prepare("SELECT c.item, c.title, c.who, c.created, coalesce(i.state, '') AS state, coalesce(i.note, '') AS note FROM claims c LEFT JOIN claim_info i ON i.lib = c.lib AND i.item = c.item WHERE c.lib = ?").bind(lib),
+        db.prepare('SELECT id, name, day, yearly FROM dates WHERE lib = ?').bind(lib),
+      ]);
+      out.claims = c.results;
+      out.dates = f.results.map((x) => ({ ...x, yearly: !!x.yearly }));
+    }
     return json(out);
   }
 
   if (kind === 'claims') {
     if (who !== 'gift') throw new Fail(404, 'No encontrado.');
     if (!/^(b:[\w-]{1,64}|s:[\w-]{1,64}:\d{1,3}(\.\d+)?)$/.test(id || '')) throw new Fail(400, 'Libro no válido.');
-    if (m === 'PUT') {
+    if (m === 'PUT' || m === 'PATCH') {
       const d = await body(req), name = text(d.who, 60);
       if (!name) throw new Fail(400, 'Escribe tu nombre.');
+      const info = db.prepare('INSERT OR REPLACE INTO claim_info VALUES (?, ?, ?, ?)').bind(lib, id, ['bought', 'share'].includes(d.state) ? d.state : '', text(d.note, 300));
+      if (m === 'PATCH') {
+        const r = await db.prepare('UPDATE claims SET who = ? WHERE lib = ? AND item = ?').bind(name, lib, id).run();
+        if (!r.meta.changes) throw new Fail(404, 'Esa reserva ya no existe.');
+        await info.run();
+        return ok();
+      }
       const r = await db.prepare('INSERT OR IGNORE INTO claims VALUES (?, ?, ?, ?, ?)').bind(lib, id, text(d.title, 300), name, Date.now()).run();
       if (!r.meta.changes) throw new Fail(409, 'Otra persona ya lo ha reservado.');
+      await info.run();
       return ok();
     }
     if (m === 'DELETE') {
-      await db.prepare('DELETE FROM claims WHERE lib = ? AND item = ?').bind(lib, id).run();
+      await db.batch(['claims', 'claim_info'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ? AND item = ?`).bind(lib, id)));
+      return ok();
+    }
+  }
+
+  // Fechas especiales de quienes regalan: la persona dueña tampoco las recibe.
+  if (kind === 'dates') {
+    if (who !== 'gift' || !ID.test(id || '')) throw new Fail(404, 'No encontrado.');
+    if (m === 'PUT') {
+      const d = await body(req), name = text(d.name, 60), day = realDay(d.day);
+      if (!name) throw new Fail(400, 'Escribe qué se celebra.');
+      if (!day) throw new Fail(400, 'Elige la fecha.');
+      const { n } = await db.prepare('SELECT count(*) AS n FROM dates WHERE lib = ? AND id <> ?').bind(lib, id).first();
+      if (n >= 30) throw new Fail(400, 'Ya hay 30 fechas. Elimina alguna antes.');
+      await db.prepare('INSERT OR REPLACE INTO dates VALUES (?, ?, ?, ?, ?)').bind(lib, id, name, day, d.yearly ? 1 : 0).run();
+      return ok();
+    }
+    if (m === 'DELETE') {
+      await db.prepare('DELETE FROM dates WHERE lib = ? AND id = ?').bind(lib, id).run();
       return ok();
     }
   }
@@ -234,7 +271,8 @@ async function library(req, env, lib, kind, id) {
     const jobs = [db.prepare('INSERT INTO books VALUES (?, ?, ?) ON CONFLICT (lib, id) DO UPDATE SET data = excluded.data').bind(lib, id, JSON.stringify(book))];
     // Si el libro cambia de saga o de tomo, su reserva lo acompaña.
     if (old && itemKey(id, old) !== itemKey(id, book))
-      jobs.push(db.prepare('UPDATE OR IGNORE claims SET item = ? WHERE lib = ? AND item = ?').bind(itemKey(id, book), lib, itemKey(id, old)));
+      jobs.push(db.prepare('UPDATE OR IGNORE claim_info SET item = ?1 WHERE lib = ?2 AND item = ?3 AND NOT EXISTS (SELECT 1 FROM claims WHERE lib = ?2 AND item = ?1)').bind(itemKey(id, book), lib, itemKey(id, old)),
+        db.prepare('UPDATE OR IGNORE claims SET item = ? WHERE lib = ? AND item = ?').bind(itemKey(id, book), lib, itemKey(id, old)));
     if (old?.cover?.startsWith('/api/covers/') && old.cover !== book.cover)
       jobs.push(db.prepare('DELETE FROM covers WHERE lib = ? AND id = ?').bind(lib, old.cover.slice(12)));
     await db.batch(jobs);

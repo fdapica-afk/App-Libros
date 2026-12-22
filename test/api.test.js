@@ -136,3 +136,44 @@ test('valida los datos y guarda portadas JPG', async () => {
   await P({ cover: url }); await P({ cover: '' });
   assert.equal((await call(url.slice(4))).status, 404, 'la portada sustituida se borra');
 });
+
+test('nombre, estado, nota y fechas de los regalos nunca llegan a la persona dueña', async () => {
+  const a = await create('G'), L = '/lib/' + a.id, G = (p, method, body) => call(L + p, { key: a.gift, method, body });
+  await call(L + '/sagas/s1', { key: a.owner, method: 'PUT', body: { name: 'Saga', total: 3 } });
+  await call(L + '/books/b1', { key: a.owner, method: 'PUT', body: book() });
+  const before = await call(L, { key: a.owner });
+  await G('/claims/b:b1', 'PUT', { who: 'Tía Secreta', state: 'share', note: 'Nota oculta', title: 'Circe' });
+  assert.equal((await G('/claims/b:b1', 'PATCH', { who: 'Tía Secreta y Luis', state: 'bought', note: 'Nota oculta 2' })).status, 200);
+  assert.equal((await G('/claims/b:nada', 'PATCH', { who: 'X' })).status, 404);
+  assert.equal((await G('/dates/f1', 'PUT', { name: 'Fiesta sorpresa', day: '1990-05-12', yearly: true })).status, 200);
+  assert.equal((await G('/dates/f2', 'PUT', { name: 'Mal', day: '2026-02-31' })).status, 400);
+  assert.equal((await G('/dates/f2', 'PUT', { name: '', day: '2026-02-01' })).status, 400);
+
+  assert.equal((await call(L, { key: a.owner })).text, before.text, 'la respuesta es idéntica');
+  for (const [p, method, body] of [['/dates/f1', 'GET'], ['/dates/f1', 'PUT', { name: 'x', day: '2026-01-01' }], ['/dates/f1', 'DELETE'], ['/claims/b:b1', 'PATCH', { who: 'yo' }]]) {
+    const r = await call(L + p, { key: a.owner, method, body });
+    assert.deepEqual([r.status, r.text], [404, '{"error":"No encontrado."}']);
+  }
+
+  // La nota acompaña a la reserva si el libro cambia de saga.
+  await call(L + '/books/b1', { key: a.owner, method: 'PUT', body: book({ sagaId: 's1', vol: 2 }) });
+  const g = (await call(L, { key: a.gift })).json();
+  assert.deepEqual(g.claims.map(({ item, who, state, note }) => [item, who, state, note]), [['s:s1:2', 'Tía Secreta y Luis', 'bought', 'Nota oculta 2']]);
+  assert.deepEqual(g.dates, [{ id: 'f1', name: 'Fiesta sorpresa', day: '1990-05-12', yearly: true }]);
+  await G('/claims/s:s1:2', 'DELETE');
+  await G('/claims/s:s1:2', 'PUT', { who: 'Otra' });
+  assert.equal((await call(L, { key: a.gift })).json().claims[0].note, '', 'una reserva nueva no hereda la nota');
+  await G('/dates/f1', 'DELETE');
+  assert.deepEqual((await call(L, { key: a.gift })).json().dates, []);
+});
+
+test('la fecha de salida se valida y se conserva', async () => {
+  const a = await create('F'), P = (o) => call(`/lib/${a.id}/books/x`, { key: a.owner, method: 'PUT', body: book(o) });
+  const got = async () => (await call('/lib/' + a.id, { key: a.gift })).json().books[0].release;
+  await P({ release: '2027-03-04' });
+  assert.equal(await got(), '2027-03-04');
+  await P({});
+  assert.equal(await got(), '2027-03-04');
+  await P({ release: '2027-02-30' });
+  assert.equal(await got(), null);
+});

@@ -107,3 +107,11 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:500;padding:0 0 4px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.chips button{min-width:52px;text-align:left}
 .chips [aria-pressed=true]{background:var(--wall);border-color:var(--wall);color:#fff}
 .each{padding:14px 0;border-top:1px solid var(--line)}button:disabled{opacity:.5}
+.who small{display:block;font-weight:500;color:var(--soft);font-size:16px;overflow-wrap:anywhere}
+.feast{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--tint);border-radius:10px;padding:12px 16px;margin:12px 0}
+.feast p{margin:0}.feast b{display:block;font-size:19px}.feast small{color:var(--soft);font-size:16px}
+.feasts{padding:22px 0 30px}
+.check{display:flex;gap:10px;align-items:center}.check input{width:24px;min-height:24px;flex:none}
+.luck{padding:22px;display:grid;gap:14px}.luck .row{border:0;padding:0}
+@media(max-width:560px){nav{flex-wrap:wrap}.ro nav button{padding:6px;font-size:17px}}
+.feast button{flex:none}.luck .main{white-space:nowrap}.who{flex:1 1 100%}

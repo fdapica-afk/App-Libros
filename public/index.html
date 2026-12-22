@@ -13,7 +13,7 @@
 </head><body>
 <header><div class="wrap">
 <div class="top"><h1 id="name">Biblioteca</h1><div class="foot"><a class="btn" id="mine" href="admin.html" hidden>Mis bibliotecas</a><button class="main own" id="add">Añadir libro</button></div></div>
-<nav aria-label="Secciones"><button data-tab="have">Tengo<b id="n-have"></b></button><button data-tab="want">Quiero<b id="n-want"></b></button><button data-tab="sagas">Sagas<b id="n-sagas"></b></button><button data-tab="gifts" class="gift">Regalos<b id="n-gifts"></b></button></nav>
+<nav aria-label="Secciones"><button data-tab="have">Tengo<b id="n-have"></b></button><button data-tab="want">Quiero<b id="n-want"></b></button><button data-tab="sagas">Sagas<b id="n-sagas"></b></button><button data-tab="soon" id="t-soon">Próximos<b id="n-soon"></b></button><button data-tab="gifts" class="gift">Regalos<b id="n-gifts"></b></button></nav>
 <div id="top"></div></div></header>
 <main class="wrap">
 <p id="note" role="status">Cargando tus libros…</p>
@@ -26,6 +26,7 @@
 <select id="sort-w" aria-label="Orden de los deseos"><option value="prio">Más deseados primero</option><option value="title">Por título</option><option value="author">Por autor</option><option value="new">Más recientes</option></select>
 <select id="sort" aria-label="Orden"><option value="title">Por título</option><option value="author">Por autor</option><option value="new">Más recientes</option></select>
 <button id="newsaga" class="own">Nueva saga</button>
+<button id="lucky">Sorpréndeme</button>
 </div>
 <div id="list"></div>
 <section id="backup" class="own" hidden><h2>Copia de seguridad</h2><p>Guarda de vez en cuando una copia en tu móvil o en la nube.</p><div class="foot"><button id="k-save">Descargar copia</button><button id="k-csv">Descargar lista para Excel</button><label class="file">Restaurar una copia<input type="file" id="k-file" accept=".json,application/json"></label></div></section>
@@ -36,6 +37,7 @@
 <div class="box" id="finder"><label for="b-find">Busca por título, saga o ISBN</label><div class="find"><input id="b-find" type="search" autocomplete="off" enterkeyhint="search"><button type="button" id="b-go">Buscar</button></div><button type="button" id="b-scan">Escanear código de barras</button><p id="b-msg" role="status" hidden></p><div id="hits"></div></div>
 <fieldset><legend>Estado</legend><div class="opts"><label><input type="radio" name="status" id="b-have" value="have"><span>Lo tengo</span></label><label><input type="radio" name="status" id="b-want" value="want"><span>Lo quiero</span></label><label id="l-none"><input type="radio" name="status" id="b-none" value="none"><span>Me falta</span></label></div></fieldset>
 <fieldset id="l-prio"><legend>¿Cuánta ilusión te hace?</legend><div class="opts"><label><input type="radio" name="prio" id="b-p3" value="3"><span>Me encantaría</span></label><label><input type="radio" name="prio" id="b-p2" value="2"><span>Me gusta</span></label><label><input type="radio" name="prio" id="b-p1" value="1"><span>Sin prisa</span></label></div></fieldset>
+<label id="l-rel">Fecha de salida, si aún no se ha publicado<input id="b-rel" name="release" type="date"></label>
 <fieldset><legend>Tipo</legend><div class="opts"><label><input type="radio" name="type" id="b-solo" value="solo"><span>Autoconclusivo</span></label><label><input type="radio" name="type" id="b-saga" value="saga"><span>De una saga</span></label></div></fieldset>
 <div class="box" id="sagabox"><label>Saga<input id="b-sname" name="sname" list="sagalist" autocomplete="off" placeholder="Elige una o escribe una nueva"></label><datalist id="sagalist"></datalist>
 <div class="two"><label>Tomo<input id="b-vol" name="vol" inputmode="decimal" autocomplete="off"></label><label>Tomos en total<input id="b-total" name="total" inputmode="numeric" autocomplete="off" placeholder="Si lo sabes"></label></div></div>
@@ -76,11 +78,23 @@
 
 <dialog id="d-gift" aria-labelledby="g-h"><form id="f-gift" novalidate>
 <h2 id="g-h">Reservar regalo</h2><p id="g-what"></p>
-<label>Tu nombre<input id="g-who" autocomplete="name"></label>
+<label>Quién lo regala<input id="g-who" autocomplete="name" maxlength="60"></label>
+<fieldset><legend>¿Cómo va?</legend><div class="opts"><label><input type="radio" name="state" value="" checked><span>Por comprar</span></label><label><input type="radio" name="state" value="bought"><span>Ya comprado</span></label><label><input type="radio" name="state" value="share"><span>A medias</span></label></div></fieldset>
+<label>Nota (opcional)<textarea id="g-note" rows="2" maxlength="300" placeholder="Busco a alguien para pagarlo a medias"></textarea></label>
 <p>Lo verán las demás personas con el enlace de regalos. No aparece en el enlace de quien recibe el regalo.</p>
 <p class="err" id="g-err" role="alert" hidden></p>
-<div class="foot"><button class="main">Lo regalo yo</button><button type="button" data-close>Cancelar</button></div>
+<div class="foot"><button class="main" id="g-ok">Lo regalo yo</button><button type="button" data-close>Cancelar</button></div>
 </form></dialog>
+<dialog id="d-date" aria-labelledby="t-h"><form id="f-date" novalidate>
+<h2 id="t-h">Añadir fecha</h2>
+<label>Qué se celebra<input id="t-name" autocomplete="off" maxlength="60" placeholder="Su cumpleaños"></label>
+<label>Fecha<input id="t-day" type="date"></label>
+<label class="check"><input type="checkbox" id="t-year"><span>Se repite cada año</span></label>
+<p>Solo se ve con el enlace de regalos.</p>
+<p class="err" id="t-err" role="alert" hidden></p>
+<div class="foot"><button class="main">Guardar</button><button type="button" class="del" id="t-del">Eliminar</button><button type="button" data-close>Cancelar</button></div>
+</form></dialog>
+<dialog id="d-luck" aria-labelledby="l-h"><div class="luck"><h2 id="l-h"></h2><div id="l-body" aria-live="polite"></div><div class="foot" id="l-acts"></div></div></dialog>
 <div id="toast" role="status" hidden><span></span><button id="undo">Deshacer</button></div>
 
 <script type="module" src="app.js"></script>
