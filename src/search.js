@@ -1,4 +1,6 @@
 // Busca por título, autor o ISBN. Google Books si hay clave; si no, o si no da nada, Open Library.
+import { inSpanish } from './catalogo.js';
+
 const https = (u) => (typeof u === 'string' ? u.replace(/^http:/, 'https:') : '');
 
 export const isbnOf = (q) => {
@@ -84,7 +86,9 @@ async function openLibrary(q, isbn) {
   return spanish.length ? spanish : find(words);
 }
 
-export async function search(raw, env) {
+export const search = async (raw, env) => (await find(raw, env)).map(inSpanish);
+
+async function find(raw, env) {
   const q = raw.trim().slice(0, 200), isbn = isbnOf(q);
   if (q.length < 3) return [];
   if (env.GOOGLE_BOOKS_KEY) {

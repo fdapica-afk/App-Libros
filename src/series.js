@@ -1,4 +1,5 @@
 // Tomos de una saga según Open Library, con los títulos en español cuando los hay.
+import { byKey, matching, named, norm, ofBook, sameAuthor, sameName } from './catalogo.js';
 import { get, isbnOf, seriesOf, wordsOf, olCover, OL, UA } from './search.js';
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -39,8 +40,37 @@ async function find({ isbn, title, author, saga, vol }) {
   return null;
 }
 
+// Tomos de una saga del catálogo, con las portadas (y los tomos que falten) de Open Library.
+export function merge(s, all, spanish) {
+  const es = new Map(spanish.map((d) => [d.key, d.editions?.docs?.[0]])), ids = {};
+  for (const d of all) (d.series_name || []).forEach((n, i) => { if (sameName(n, s.alt || s.name) && d.series_key?.[i]) ids[d.series_key[i]] = (ids[d.series_key[i]] || 0) + 1; });
+  const key = Object.keys(ids).sort((a, b) => ids[b] - ids[a])[0], more = key ? volumesOf(key, all, spanish) : [];
+  const mine = s.vols.map(([vol, t, original]) => {
+    const names = [norm(t), norm(original)].filter(Boolean), at = more.find((m) => m.vol === vol);
+    const d = all.find((x) => names.includes(norm(cleanTitle(x.title))) || names.includes(norm(cleanTitle(es.get(x.key)?.title)))), e = d && es.get(d.key);
+    return { vol, title: t || (at?.translated && at.title) || original, translated: !!(t || at?.translated), author: s.author, cover: olCover(e?.cover_i) || olCover(d?.cover_i) || at?.cover || '' };
+  });
+  const extra = more.filter((m) => Number.isInteger(m.vol) && m.vol > 0 && !mine.some((v) => v.vol === m.vol || norm(v.title) === norm(m.title)));
+  return [...mine, ...extra].sort((a, b) => a.vol - b.vol);
+}
+
+async function fromCatalogue(s) {
+  const phrase = (t) => `"${wordsOf(t)}"`, any = new Set([`series_name:${phrase(s.alt || s.name)}`]);
+  for (const [, t, original] of s.vols) for (const x of [original || t, t]) if (x && [...any].join(' OR ').length < 1500) any.add(`title:${phrase(x)}`);
+  const q = `author:(${wordsOf(s.author).split(' ').pop()}) AND (${[...any].join(' OR ')})`;
+  const [all, spanish] = await Promise.all([
+    docs(q, 'key,title,author_name,edition_count,cover_i,series_key,series_name,series_position', 100).catch(() => []),
+    docs(`${q} AND language:spa`, 'key,editions,editions.title,editions.cover_i', 100).catch(() => []),
+  ]);
+  return { name: s.name, alt: s.alt, volumes: merge(s, all, spanish) };
+}
+
 export async function series(params) {
   const p = (k) => (params.get(k) || '').trim().slice(0, 200), vol = p('vol') === '' ? null : Number(p('vol'));
+  // Una saga guardada con su nombre o con el original; si no, la del libro, si el tomo cuadra.
+  const book = p('title') && ofBook(p('title'), p('author'));
+  const known = p('key') ? byKey(p('key')) : (p('saga') && named(p('saga'), p('author'))) || (book && (vol === null || book.vol === vol) ? book : null);
+  if (known) return fromCatalogue(known);
   const given = /^OL\d+L$/.test(p('key')) ? { key: p('key'), name: null } : null;
   const s = given || await find({ isbn: p('isbn'), title: p('title'), author: p('author'), saga: p('saga'), vol });
   if (!s || !/^OL\d+L$/.test(s.key)) return { name: null, volumes: [] };
@@ -71,7 +101,9 @@ export function sagasIn(named, free) {
 export async function searchSagas(raw) {
   const q = wordsOf(raw.slice(0, 200));
   if (q.length < 3 || isbnOf(raw)) return [];
+  const mine = matching(raw);
   const F = 'key,author_name,series_key,series_name,series_position';
-  const [named, free] = await Promise.all([docs(`series_name:(${q.toLowerCase().split(' ').join(' AND ')})`, F, 30).catch(() => []), docs(q.toLowerCase(), F, 30).catch(() => [])]);
-  return sagasIn(named, free);
+  const [byName, free] = await Promise.all([docs(`series_name:(${q.toLowerCase().split(' ').join(' AND ')})`, F, 30).catch(() => []), docs(q.toLowerCase(), F, 30).catch(() => [])]);
+  return [...mine, ...sagasIn(byName, mine.length ? [] : free).filter((s) => !mine.some((m) => (sameName(m.alt, s.name) || sameName(m.name, s.name)) && (!s.author || sameAuthor(m.author, s.author))))]
+    .slice(0, 4).map(({ key, name, author, alt }) => ({ key, name, author, alt: alt || '' }));
 }

@@ -1,0 +1,12 @@
+SELECT ?s ?b ?n (SAMPLE(?sEs) AS ?se) (SAMPLE(?sEn) AS ?sn) (SAMPLE(?sMul) AS ?sm) (SAMPLE(?bEs) AS ?be) (SAMPLE(?bEn) AS ?bn) (SAMPLE(?bMul) AS ?bm) (SAMPLE(?a1) AS ?au) (MIN(YEAR(?d)) AS ?y) (SAMPLE(?ot) AS ?o) WHERE {
+  VALUES ?t { wd:Q277759 wd:Q1667921 wd:Q13593966 wd:Q614101 wd:Q47068459 wd:Q17489659 wd:Q3297186 }
+  ?s wdt:P31 ?t . ?b p:P179 ?st . ?st ps:P179 ?s ; pq:P1545 ?n .
+  OPTIONAL { ?s rdfs:label ?sEs . FILTER(LANG(?sEs)="es") }
+  OPTIONAL { ?s rdfs:label ?sEn . FILTER(LANG(?sEn)="en") }
+  OPTIONAL { ?s rdfs:label ?sMul . FILTER(LANG(?sMul)="mul") }
+  OPTIONAL { ?b rdfs:label ?bEs . FILTER(LANG(?bEs)="es") }
+  OPTIONAL { ?b rdfs:label ?bEn . FILTER(LANG(?bEn)="en") }
+  OPTIONAL { ?b rdfs:label ?bMul . FILTER(LANG(?bMul)="mul") }
+  OPTIONAL { ?b wdt:P50 ?a . ?a rdfs:label ?a1 . FILTER(LANG(?a1) IN ("es","mul")) }
+  OPTIONAL { ?b wdt:P577 ?d } OPTIONAL { ?b wdt:P1476 ?ot }
+} GROUP BY ?s ?b ?n

@@ -25,6 +25,8 @@ Desde **Mis bibliotecas** (`/admin.html`) se crean otras bibliotecas, se cambian
 
 Sin configurar nada se usa Open Library. Para usar también Google Books, crea una clave de la [Books API](https://developers.google.com/books/docs/v1/using) y añádela como secreto `GOOGLE_BOOKS_KEY`.
 
+Las sagas en español salen de `src/catalogo.json` (Wikidata, CC0; se rehace con `scripts/catalogo.py`) y de `src/extras.json`, donde se pueden añadir a mano las que falten.
+
 ## Desarrollo
 
 ```sh
