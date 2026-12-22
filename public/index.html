@@ -33,7 +33,7 @@
 
 <dialog id="d-book" aria-labelledby="b-h"><form id="f-book" novalidate>
 <h2 id="b-h">Añadir libro</h2>
-<div class="box" id="finder"><label for="b-find">Busca por título o ISBN y rellenamos la ficha</label><div class="find"><input id="b-find" type="search" autocomplete="off" enterkeyhint="search"><button type="button" id="b-go">Buscar</button></div><button type="button" id="b-scan">Escanear código de barras</button><p id="b-msg" role="status" hidden></p><div id="hits"></div></div>
+<div class="box" id="finder"><label for="b-find">Busca por título, saga o ISBN</label><div class="find"><input id="b-find" type="search" autocomplete="off" enterkeyhint="search"><button type="button" id="b-go">Buscar</button></div><button type="button" id="b-scan">Escanear código de barras</button><p id="b-msg" role="status" hidden></p><div id="hits"></div></div>
 <fieldset><legend>Estado</legend><div class="opts"><label><input type="radio" name="status" id="b-have" value="have"><span>Lo tengo</span></label><label><input type="radio" name="status" id="b-want" value="want"><span>Lo quiero</span></label><label id="l-none"><input type="radio" name="status" id="b-none" value="none"><span>Me falta</span></label></div></fieldset>
 <fieldset id="l-prio"><legend>¿Cuánta ilusión te hace?</legend><div class="opts"><label><input type="radio" name="prio" id="b-p3" value="3"><span>Me encantaría</span></label><label><input type="radio" name="prio" id="b-p2" value="2"><span>Me gusta</span></label><label><input type="radio" name="prio" id="b-p1" value="1"><span>Sin prisa</span></label></div></fieldset>
 <fieldset><legend>Tipo</legend><div class="opts"><label><input type="radio" name="type" id="b-solo" value="solo"><span>Autoconclusivo</span></label><label><input type="radio" name="type" id="b-saga" value="saga"><span>De una saga</span></label></div></fieldset>
@@ -67,6 +67,7 @@
 <dialog id="d-scan" aria-labelledby="c-h"><div class="scan"><h2 id="c-h">Escanear código de barras</h2><div class="cam"><video id="c-v" playsinline muted></video></div><p id="c-msg" role="status"></p><button data-close>Cancelar</button></div></dialog>
 
 <dialog id="d-vols" aria-labelledby="v-h"><form id="f-vols"><h2 id="v-h">Completar saga</h2><p id="v-p" role="status"></p>
+<label id="v-l-name">Nombre de la saga<input id="v-name" autocomplete="off" list="sagalist"></label>
 <div class="foot" id="v-all"><button type="button" data-all="have">Los tengo todos</button><button type="button" data-all="want">Quiero los que faltan</button></div>
 <div id="v-list"></div><p class="err" id="v-err" role="alert" hidden></p>
 <div class="foot"><button class="main" id="v-ok">Guardar</button><button type="button" data-close>Ahora no</button></div></form></dialog>

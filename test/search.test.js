@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isbnOf, splitSaga, fromGoogle, fromOpenLibrary, fromEdition } from '../src/search.js';
-import { volumesOf } from '../src/series.js';
+import { volumesOf, sagasIn } from '../src/series.js';
 
 test('reconoce ISBN con guiones y descarta títulos', () => {
   assert.equal(isbnOf('978-84-9838-266-2'), '9788498382662');
@@ -39,4 +39,11 @@ test('ordena los tomos, prefiere títulos en español y la obra con más edicion
   const w = (key, title, pos, n) => ({ key, title, edition_count: n, series_key: ['S'], series_position: [pos] });
   const v = volumesOf('S', [w('c', 'Ten', '10', 1), w('a', 'One', '1', 9), w('x', 'One bis', '1', 2), w('p', 'Pack', '1-2', 50), w('b', 'Two', '2', 3)], [{ key: 'a', editions: { docs: [{ title: 'Uno / One (Saga)', cover_i: 4 }] } }]);
   assert.deepEqual(v.map((x) => [x.vol, x.title, x.translated]), [[1, 'Uno', true], [2, 'Two', false], [10, 'Ten', false]]);
+});
+
+test('encuentra sagas por su nombre o por los libros que salen', () => {
+  const d = (key, name, pos = '1') => ({ author_name: ['A'], series_key: [key], series_name: [name], series_position: [pos] });
+  assert.deepEqual(sagasIn([d('H', 'Harry Potter')], [d('X', 'Otra'), d('H', 'Harry Potter')]).map((s) => s.key), ['H', 'X']);
+  assert.deepEqual(sagasIn([], [{}, {}, {}, d('R', 'Ruido'), d('S', 'Hielo'), d('S', 'Hielo', '2')]).map((s) => s.name), ['Hielo']);
+  assert.deepEqual(sagasIn([d('P', 'Pack', '1-3')], []), []);
 });

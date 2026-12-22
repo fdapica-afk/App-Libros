@@ -149,17 +149,27 @@ $('s-del').onclick=async()=>{const s=sagas.find(x=>x.id===editSaga);if(!s||busy|
 let vols=null,volN=0;
 const lookup=async s=>{const mine=books.filter(b=>b.sagaId===s.id&&(b.isbn||b.title)).sort((a,b)=>!!b.isbn-!!a.isbn)[0];
   return api('/series?'+new URLSearchParams({saga:s.name,author:mine?.author||s.author||'',...(mine?{isbn:mine.isbn||'',title:mine.title||'',vol:mine.vol}:{})}))};
-async function complete(s,auto){if(!s)return;const n=++volN,show=()=>{if(!$('d-vols').open)$('d-vols').showModal()};
-  vols=null;$('v-err').hidden=true;$('v-all').hidden=$('v-ok').hidden=true;$('v-list').innerHTML='';$('v-h').textContent=s.name;$('v-p').textContent='Buscando los tomos…';if(!auto)show();
-  let r;try{r=await lookup(s)}catch(e){if(!auto&&n===volN)$('v-p').textContent=e.status===500?'La búsqueda no responde ahora. Inténtalo más tarde.':e.message;return}
+async function complete(s,auto,from){if(!s)return;const n=++volN,show=()=>{if(!$('d-vols').open)$('d-vols').showModal()};
+  vols=null;$('v-err').hidden=true;$('v-all').hidden=$('v-ok').hidden=$('v-l-name').hidden=true;$('v-list').innerHTML='';$('v-h').textContent=s.name;$('v-p').textContent='Buscando los tomos…';if(!auto)show();
+  let r;try{r=await(from?api('/series?key='+from.key):lookup(s))}catch(e){if(!auto&&n===volN)$('v-p').textContent=e.status===500?'La búsqueda no responde ahora. Inténtalo más tarde.':e.message;return}
   if(n!==volN||(!auto&&!$('d-vols').open)||(auto&&document.querySelector('dialog[open]')))return;
-  const at=v=>books.find(b=>b.sagaId===s.id&&b.vol===v),rest=r.volumes.filter(v=>st(at(v.vol))==='none');
-  if(!r.volumes.length||(auto&&!rest.length)){if(!auto)$('v-p').textContent='No hemos encontrado los tomos de esta saga. Pulsa Editar en la saga e indica cuántos tiene: así también verás los que faltan.';return}
-  vols={s,list:r.volumes};$('v-p').textContent=`Hemos encontrado ${r.volumes.length} tomos. Marca los que tienes o quieres; los demás saldrán como que faltan. Revisa los títulos, porque alguno puede venir mal.`;
+  if(from){// Si se ha escrito el nombre en español, se usa ese en vez del original.
+    const q=fold(from.q);if(q&&!fold(s.name).includes(q)&&!r.volumes.some(v=>fold(v.title).includes(q)))s={...s,name:from.q[0].toUpperCase()+from.q.slice(1)};
+    s=sagas.find(x=>fold(x.name)===fold(s.name)||fold(x.name)===fold(r.name))||s;$('v-h').textContent=s.name}
+  const at=v=>s.id?books.find(b=>b.sagaId===s.id&&b.vol===v):null,rest=r.volumes.filter(v=>st(at(v.vol))==='none');
+  if(!r.volumes.length||(auto&&!rest.length)){if(!auto)$('v-p').textContent=from?'No hemos encontrado los tomos de esta saga.':'No hemos encontrado los tomos de esta saga. Pulsa Editar en la saga e indica cuántos tiene: así también verás los que faltan.';return}
+  drawVols(s,r.volumes);show()}
+function drawVols(s,list){const at=v=>s.id?books.find(b=>b.sagaId===s.id&&b.vol===v):null,r={volumes:list};
+  vols={s,list};$('v-h').textContent=s.name;$('v-l-name').hidden=!!s.id;$('v-name').value=s.name;$('v-p').textContent=`Hemos encontrado ${r.volumes.length} tomos. Marca los que tienes o quieres; los demás saldrán como que faltan. Revisa los títulos, porque alguno puede venir mal.`;
   $('v-list').innerHTML=r.volumes.map((v,i)=>{const b=at(v.vol),c=st(b),t=b?.title||v.title;return `<div class="pick">${cover({title:t,cover:b?.cover||v.cover})}<div><b>${esc(num(v.vol))}. ${esc(t)}</b>${b?.title||v.translated?'':' <small>(título original)</small>'}</div><div class="opts" role="radiogroup" aria-label="Tomo ${esc(num(v.vol))}">${[['have','Tengo'],['want','Quiero'],['none','Falta']].map(([k,l])=>`<label><input type="radio" name="v${i}" value="${k}" ${c===k?'checked':''}><span>${l}</span></label>`).join('')}</div></div>`}).join('');
-  $('v-all').hidden=$('v-ok').hidden=false;show()}
+  $('v-all').hidden=$('v-ok').hidden=false}
 $('v-all').onclick=e=>{const k=e.target.dataset.all;if(k)for(const i of $('v-list').querySelectorAll('.opts')){const now=i.querySelector(':checked')?.value;if(k==='have'||now==='none')i.querySelector(`[value=${k}]`).checked=true}};
-$('f-vols').addEventListener('submit',async e=>{e.preventDefault();if(busy||!vols||!can())return;busy=true;$('v-ok').disabled=true;$('v-err').hidden=true;
+$('f-vols').addEventListener('submit',async e=>{e.preventDefault();if(busy||!vols||!can())return;$('v-err').hidden=true;
+  if(!vols.s.id){const name=$('v-name').value.trim();if(!name)return err('v-err','Escribe el nombre de la saga.');
+    const same=sagas.find(x=>fold(x.name)===fold(name));if(same){drawVols(same,vols.list);return err('v-err','Ya tenías esta saga. Revisa las marcas y pulsa Guardar.')}
+    const id=nid(),max=Math.max(...vols.list.map(v=>Math.floor(v.vol)));busy=true;const ok=await put('sagas',id,{name,author:vols.s.author||'',total:max>0&&max<=300?max:null,created:Date.now()});busy=false;
+    if(!ok)return err('v-err','No se ha podido guardar. Inténtalo de nuevo.');vols.s={...vols.s,id,name}}
+  busy=true;$('v-ok').disabled=true;$('v-err').hidden=true;
   const{s,list}=vols,g=Object.fromEntries(new FormData($('f-vols'))),jobs=[];
   list.forEach((v,i)=>{const b=books.find(x=>x.sagaId===s.id&&x.vol===v.vol),status=g['v'+i];
     if(b){const d={...strip(b),status,title:b.title||v.title,author:b.author||v.author,cover:b.cover||v.cover||null};if(JSON.stringify(d)!==JSON.stringify(strip(b)))jobs.push([b.id,d])}
@@ -184,6 +194,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   else if(d.es){const s=sagas.find(x=>x.id===d.es);if(s&&can())openSaga(s)}
   else if(d.give){giving={k:d.give,t:d.t};$('g-what').textContent=d.t;$('g-err').hidden=true;$('g-who').value=store('who')||'';$('d-gift').showModal()}
   else if(d.free){const c=claimOf(d.free);if(c)try{await api('/claims/'+encodeURIComponent(d.free),'DELETE');claims=claims.filter(x=>x!==c);render();toast('Reserva quitada.',async()=>{try{await api('/claims/'+encodeURIComponent(c.item),'PUT',c);await load()}catch(e){toast(e.message)}})}catch(e){toast(e.message)}}
+  else if(d.saga){const s=found[+d.saga],q=$('b-find').value.trim();if(s&&can()){$('d-book').close();complete({id:null,name:s.name,author:s.author,total:null},false,{key:s.key,q})}}
   else if(d.hit)useHit(hits[+d.hit])
   else if(d.got){const b=books.find(x=>x.id===d.got);if(b&&can()&&await put('books',b.id,{...strip(b),status:'have'}))toast('Ya está en tu estantería.',()=>put('books',b.id,strip(b)))}
   else if(d.back){const b=books.find(x=>x.id===d.back);if(b&&can()&&await put('books',b.id,{...strip(b),loan:null}))toast('Devuelto.',()=>put('books',b.id,strip(b)))}
@@ -201,11 +212,11 @@ $('f-gift').addEventListener('submit',async e=>{e.preventDefault();if(busy)retur
   try{await api('/claims/'+encodeURIComponent(giving.k),'PUT',{who,title:giving.t});store('who',who);claims.push({item:giving.k,title:giving.t,who,created:Date.now()});$('d-gift').close();render();toast('Reservado. ¡Gracias!')}
   catch(x){err('g-err',x.message);if(x.status===409)load()}finally{busy=false}});
 
-let asked=0;
+let asked=0,found=[];
 async function find(){const q=$('b-find').value.trim(),n=++asked,m=t=>{$('b-msg').textContent=t;$('b-msg').hidden=!t};
   if(q.length<3)return m('Escribe al menos tres letras.');$('hits').innerHTML='';m('Buscando…');
-  try{const j=await api('/search?q='+encodeURIComponent(q));if(n!==asked)return;hits=j.results;m(hits.length?'':'No hemos encontrado nada. Prueba con el ISBN o rellena la ficha a mano.');
-    $('hits').innerHTML=hits.map((b,i)=>`<button type="button" class="hit" data-hit="${i}">${okCover(b.cover)?`<img class="cov" loading="lazy" referrerpolicy="no-referrer" src="${esc(imgSrc(b.cover))}" alt="">`:'<span class="cov" style="--c:#12525e;--t:#fff"></span>'}<span><b>${esc(b.title)}</b><small>${esc([b.author,b.publisher,b.year].filter(Boolean).join(' · '))}</small></span></button>`).join('')}
+  try{const j=await api('/search?q='+encodeURIComponent(q));if(n!==asked)return;hits=j.results;found=j.sagas||[];m(hits.length||found.length?'':'No hemos encontrado nada. Prueba con el ISBN o rellena la ficha a mano.');
+    $('hits').innerHTML=(found.length?`<h3>Sagas</h3>${found.map((s,i)=>`<button type="button" class="hit" data-saga="${i}"><span class="cov" style="--c:${col(s.name)[0]};--t:${col(s.name)[1]}"></span><span><b>${esc(s.name)}</b><small>${esc([s.author,'Ver todos los tomos'].filter(Boolean).join(' · '))}</small></span></button>`).join('')}${hits.length?'<h3>Libros</h3>':''}`:'')+hits.map((b,i)=>`<button type="button" class="hit" data-hit="${i}">${okCover(b.cover)?`<img class="cov" loading="lazy" referrerpolicy="no-referrer" src="${esc(imgSrc(b.cover))}" alt="">`:'<span class="cov" style="--c:#12525e;--t:#fff"></span>'}<span><b>${esc(b.title)}</b><small>${esc([b.author,b.publisher,b.year].filter(Boolean).join(' · '))}</small></span></button>`).join('')}
   catch(e){if(n===asked)m(e.status===500?'La búsqueda no responde ahora. Puedes rellenar la ficha a mano.':e.message)}}
 $('b-go').onclick=find;$('b-find').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find()}});
 function useHit(b){if(!b)return;const g=getForm(),s=b.saga&&sagas.find(x=>fold(x.name)===fold(b.saga));

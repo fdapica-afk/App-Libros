@@ -41,11 +41,37 @@ async function find({ isbn, title, author, saga, vol }) {
 
 export async function series(params) {
   const p = (k) => (params.get(k) || '').trim().slice(0, 200), vol = p('vol') === '' ? null : Number(p('vol'));
-  const s = await find({ isbn: p('isbn'), title: p('title'), author: p('author'), saga: p('saga'), vol });
+  const given = /^OL\d+L$/.test(p('key')) ? { key: p('key'), name: null } : null;
+  const s = given || await find({ isbn: p('isbn'), title: p('title'), author: p('author'), saga: p('saga'), vol });
   if (!s || !/^OL\d+L$/.test(s.key)) return { name: null, volumes: [] };
   const [all, spanish] = await Promise.all([
-    docs(`series_key:${s.key}`, 'key,title,author_name,edition_count,cover_i,series_key,series_position', 200),
+    docs(`series_key:${s.key}`, 'key,title,author_name,edition_count,cover_i,series_key,series_name,series_position', 200),
     docs(`series_key:${s.key} language:spa`, 'key,editions,editions.title,editions.cover_i', 200),
   ]);
-  return { name: s.name, volumes: volumesOf(s.key, all, spanish) };
+  const at = all[0]?.series_key?.indexOf(s.key) ?? -1;
+  return { name: s.name || all[0]?.series_name?.[at] || null, volumes: volumesOf(s.key, all, spanish) };
+}
+
+// Sagas que encajan con lo escrito. El nombre suele estar en inglés, así que también valen las sagas
+// a las que pertenecen los libros encontrados: «canción de hielo y fuego» → A Song of Ice and Fire.
+export function sagasIn(named, free) {
+  const out = new Map();
+  const add = (docs, byName) => docs.forEach((d, at) => (d.series_key || []).forEach((key, i) => {
+    if (!d.series_name?.[i] || !/^\d{1,3}(\.\d+)?$/.test(d.series_position?.[i] || '')) return;
+    const s = out.get(key) || { key, name: d.series_name[i], author: (d.author_name || [])[0] || '', named: byName, hits: 0, at };
+    s.hits += 1;
+    out.set(key, s);
+  }));
+  add(named, true);
+  add(free, false);
+  return [...out.values()].filter((s) => s.named || s.hits > 1 || s.at < 3)
+    .sort((a, b) => b.named - a.named || b.hits - a.hits || a.at - b.at).slice(0, 3).map(({ key, name, author }) => ({ key, name, author }));
+}
+
+export async function searchSagas(raw) {
+  const q = wordsOf(raw.slice(0, 200));
+  if (q.length < 3 || isbnOf(raw)) return [];
+  const F = 'key,author_name,series_key,series_name,series_position';
+  const [named, free] = await Promise.all([docs(`series_name:(${q.toLowerCase().split(' ').join(' AND ')})`, F, 30).catch(() => []), docs(q.toLowerCase(), F, 30).catch(() => [])]);
+  return sagasIn(named, free);
 }

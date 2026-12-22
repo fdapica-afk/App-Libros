@@ -1,5 +1,5 @@
 import { search } from './search.js';
-import { series } from './series.js';
+import { series, searchSagas } from './series.js';
 import { remoteCover } from './covers.js';
 
 const SCHEMA = [
@@ -204,7 +204,12 @@ async function library(req, env, lib, kind, id) {
 
   if (who !== 'owner') throw new Fail(403, 'Con este enlace no se puede cambiar la biblioteca.');
 
-  if (kind === 'search' && m === 'GET') return json({ results: await search(new URL(req.url).searchParams.get('q') || '', env) });
+  if (kind === 'search' && m === 'GET') {
+    const q = new URL(req.url).searchParams.get('q') || '';
+    const [books, sagas] = await Promise.allSettled([search(q, env), searchSagas(q)]);
+    if (books.status === 'rejected' && !sagas.value?.length) throw books.reason;
+    return json({ results: books.value || [], sagas: sagas.value || [] });
+  }
 
   if (kind === 'series' && m === 'GET') return json(await series(new URL(req.url).searchParams));
 
