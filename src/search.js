@@ -1,0 +1,88 @@
+// Busca por título, autor o ISBN. Google Books si hay clave; si no, o si no da nada, Open Library.
+const https = (u) => (typeof u === 'string' ? u.replace(/^http:/, 'https:') : '');
+
+export const isbnOf = (q) => {
+  const s = q.replace(/[\s-]/g, '').toUpperCase();
+  return /^(\d{13}|\d{9}[\dX])$/.test(s) ? s : null;
+};
+
+// «El prisionero de Azkaban (Harry Potter 3)» → título, saga y tomo.
+export function splitSaga(title) {
+  const m = /^(.*?)\s*[([]([^()[\]]*?\p{L}[^()[\]]*?)[\s,;:#.-]*(?:n[.º°]*|vol(?:umen)?\.?|libro|tomo|book)?\s*(\d{1,3})\s*[)\]]\s*$/iu.exec(title || '');
+  return m && m[1] ? { title: m[1], saga: m[2].trim(), vol: Number(m[3]) } : { title: title || '', saga: '', vol: null };
+}
+
+async function get(url, headers = {}) {
+  const r = await fetch(url, { headers, signal: AbortSignal.timeout(7000) });
+  if (!r.ok) throw new Error(`${new URL(url).hostname}: ${r.status}`);
+  return r.json();
+}
+
+export function fromGoogle(data) {
+  return (data.items || []).map(({ volumeInfo: v = {} }) => {
+    const ids = v.industryIdentifiers || [];
+    return {
+      ...splitSaga(v.subtitle && /\d\s*[)\]]$/.test(v.subtitle) ? `${v.title} ${v.subtitle}` : v.title),
+      author: (v.authors || []).join(', '), publisher: v.publisher || '', year: (v.publishedDate || '').slice(0, 4),
+      description: v.description || '',
+      isbn: (ids.find((i) => i.type === 'ISBN_13') || ids.find((i) => i.type === 'ISBN_10') || {}).identifier || '',
+      cover: https(v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail).replace('&edge=curl', ''),
+    };
+  }).filter((b) => b.title);
+}
+
+const olCover = (id) => (id > 0 ? `https://covers.openlibrary.org/b/id/${id}-L.jpg` : '');
+const year = (v) => String(v || '').match(/\d{4}/)?.[0] || '';
+const plain = (v) => (typeof v === 'string' ? v : v?.value || '');
+
+export function fromOpenLibrary(data) {
+  return (data.docs || []).map((d) => {
+    const e = d.editions?.docs?.[0] || {};
+    return {
+      ...splitSaga(e.title || d.title), author: (d.author_name || []).slice(0, 2).join(', '),
+      publisher: (e.publisher || [])[0] || '', year: year((e.publish_date || [])[0] || d.first_publish_year),
+      description: '', isbn: (e.isbn || []).find((i) => i.length === 13) || '', cover: olCover(e.cover_i) || olCover(d.cover_i),
+    };
+  }).filter((b) => b.title);
+}
+
+// Ficha de una edición concreta. Las notas a veces guardan el título original con la saga y el tomo.
+export function fromEdition(e, authors, isbn) {
+  const own = splitSaga(e.title), src = /Source title:\s*(.*?)(?:\s*\([^()]*(?:Edition|Edici[oó]n)[^()]*\))?\s*$/m.exec(plain(e.notes));
+  const noted = splitSaga(src?.[1]);
+  return {
+    title: own.title, saga: own.saga || noted.saga, vol: own.vol ?? noted.vol, author: authors.join(', '),
+    publisher: (e.publishers || [])[0] || '', year: year(e.publish_date), description: plain(e.description), isbn, cover: olCover((e.covers || []).find((c) => c > 0)),
+  };
+}
+
+const OL = 'https://openlibrary.org', UA = { 'user-agent': 'app-libros' };
+async function openLibrary(q, isbn) {
+  if (isbn) {
+    const [e, more] = await Promise.all([
+      get(`${OL}/isbn/${isbn}.json`, UA).catch((x) => { if (/: 404$/.test(x.message)) return null; throw x; }),
+      get(`${OL}/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`, UA).catch(() => ({})),
+    ]);
+    return e?.title ? [fromEdition(e, (more[`ISBN:${isbn}`]?.authors || []).map((a) => a.name), isbn)] : [];
+  }
+  const find = async (query) => fromOpenLibrary(await get(`${OL}/search.json?${new URLSearchParams({ q: query, limit: '12', fields: 'key,title,author_name,cover_i,first_publish_year,editions,editions.title,editions.publisher,editions.publish_date,editions.isbn,editions.cover_i' })}`, UA));
+  // Sin los signos que el buscador interpreta como órdenes.
+  const words = q.replace(/[^\p{L}\p{N}\s]/gu, ' ').trim();
+  if (!words) return [];
+  const spanish = await find(`${words} language:spa`); // primero, ediciones en español
+  return spanish.length ? spanish : find(words);
+}
+
+export async function search(raw, env) {
+  const q = raw.trim().slice(0, 200), isbn = isbnOf(q);
+  if (q.length < 3) return [];
+  if (env.GOOGLE_BOOKS_KEY) {
+    try {
+      const p = new URLSearchParams({ q: isbn ? `isbn:${isbn}` : q, maxResults: '12', printType: 'books', key: env.GOOGLE_BOOKS_KEY });
+      if (!isbn) p.set('langRestrict', 'es');
+      const found = fromGoogle(await get(`https://www.googleapis.com/books/v1/volumes?${p}`));
+      if (found.length) return found;
+    } catch (e) { console.warn(e.message); }
+  }
+  return openLibrary(q, isbn);
+}

@@ -1,0 +1,4 @@
+# Contraseña para entrar en /admin.html y crear bibliotecas. Usa una larga.
+ADMIN_KEY=""
+# Opcional: clave de Google Books. Sin ella se busca en Open Library.
+GOOGLE_BOOKS_KEY=""

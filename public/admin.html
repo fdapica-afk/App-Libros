@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Administrar bibliotecas</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap"><link rel="stylesheet" href="style.css"></head><body>
+<header><div class="wrap"><h1>Bibliotecas</h1><p class="key">Crea una biblioteca y reparte sus dos enlaces.</p></div></header>
+<main class="wrap">
+<form id="login"><label>Contraseña de administración<input id="pass" type="password" autocomplete="current-password"></label><button class="main">Entrar</button></form>
+<p class="err" id="err" role="alert" hidden></p>
+<div id="in" hidden>
+<section class="saga" id="links" hidden><h2 id="l-name"></h2><p class="miss">Guarda los dos enlaces ahora: no se pueden volver a mostrar.</p>
+<label>Para la persona dueña de los libros<input id="l-owner" readonly></label><button data-copy="l-owner">Copiar enlace</button>
+<p class="miss"></p>
+<label>Para quienes regalan (no se lo pases a la persona dueña)<input id="l-gift" readonly></label><button data-copy="l-gift">Copiar enlace</button></section>
+<ul id="libs"></ul>
+<form id="new"><h2>Nueva biblioteca</h2><label>Nombre<input id="lname" autocomplete="off" placeholder="Biblioteca de…"></label><button class="main">Crear</button></form>
+</div></main><script type="module" src="admin.js"></script></body></html>

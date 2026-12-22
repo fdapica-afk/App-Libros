@@ -1,1 +1,37 @@
 # App-Libros
+
+App web para el móvil: los libros que tengo, los que quiero, su edición (normal, especial o de bolsillo) y qué tomos faltan de cada saga. Quienes regalan pueden reservar un libro sin que lo vea la persona dueña.
+
+## Dos enlaces por biblioteca
+
+| Enlace | Puede | No puede |
+| --- | --- | --- |
+| De la persona dueña | Añadir, editar y borrar libros y sagas | Saber si algo está reservado: el servidor no le envía ese dato |
+| De regalos | Ver todo, reservar un libro y quitar reservas | Cambiar los libros |
+
+Quien tiene un enlace entra sin cuenta ni contraseña, así que trátalos como una llave. **No pases el enlace de regalos a la persona dueña.** Si se escapa, cambia los enlaces en `/admin.html`.
+
+## Ponerla en marcha
+
+1. Crea una cuenta en [Cloudflare](https://dash.cloudflare.com/sign-up).
+2. En **Workers & Pages**, pulsa **Create application**, elige **GitHub** y selecciona `App-Libros`.
+3. Deja el nombre `app-libros` y pulsa **Save and Deploy**. La base de datos se crea sola en el primer despliegue.
+4. En el Worker, entra en **Settings → Variables and Secrets → Add**, elige el tipo **Secret**, ponle de nombre `ADMIN_KEY` y como valor una contraseña larga. Pulsa **Deploy**.
+5. Abre `https://<tu dirección>.workers.dev/admin.html`, entra con esa contraseña y crea la biblioteca. Guarda los dos enlaces.
+
+Para otra persona, crea otra biblioteca en la misma página. Cada una tiene sus propios enlaces.
+
+### Búsqueda de libros
+
+Sin configurar nada se usa Open Library. Para usar también Google Books, crea una clave de la [Books API](https://developers.google.com/books/docs/v1/using) y añádela como secreto `GOOGLE_BOOKS_KEY`.
+
+## Desarrollo
+
+```sh
+npm install
+cp .dev.vars.example .dev.vars   # y rellena ADMIN_KEY
+npm run dev
+npm test
+```
+
+`src/index.js` es la API, `src/search.js` la búsqueda y `public/` la web, sin paso de compilación.

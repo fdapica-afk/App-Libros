@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mi biblioteca</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#12525e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Biblioteca">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header><div class="wrap">
+<div class="top"><h1 id="name">Biblioteca</h1><button class="main own" id="add">Añadir libro</button></div>
+<nav aria-label="Secciones"><button data-tab="have">Tengo<b id="n-have"></b></button><button data-tab="want">Quiero<b id="n-want"></b></button><button data-tab="sagas">Sagas<b id="n-sagas"></b></button><button data-tab="gifts" class="gift">Regalos<b id="n-gifts"></b></button></nav>
+<div id="top"></div></div></header>
+<main class="wrap">
+<p id="note" role="status">Cargando tus libros…</p>
+<div class="tools" id="tools">
+<input id="q" type="search" placeholder="Buscar título, autor o saga" aria-label="Buscar">
+<select id="f-ed" aria-label="Edición"><option value="">Todas las ediciones</option><option value="normal">Normal</option><option value="especial">Edición especial</option><option value="bolsillo">Bolsillo</option></select>
+<select id="f-type" aria-label="Tipo"><option value="">Sagas y autoconclusivos</option><option value="saga">Solo de saga</option><option value="solo">Solo autoconclusivos</option></select>
+<select id="f-saga" aria-label="Estado de la saga"><option value="">Todas las sagas</option><option value="inc">Incompletas</option><option value="full">Completas</option></select>
+<select id="sort" aria-label="Orden"><option value="title">Por título</option><option value="author">Por autor</option><option value="new">Más recientes</option></select>
+<button id="newsaga" class="own">Nueva saga</button>
+</div>
+<div id="list"></div>
+</main>
+
+<dialog id="d-book" aria-labelledby="b-h"><form id="f-book" novalidate>
+<h2 id="b-h">Añadir libro</h2>
+<div class="box" id="finder"><label for="b-find">Busca por título o ISBN y rellenamos la ficha</label><div class="find"><input id="b-find" type="search" autocomplete="off" enterkeyhint="search"><button type="button" id="b-go">Buscar</button></div><p id="b-msg" role="status" hidden></p><div id="hits"></div></div>
+<fieldset><legend>Estado</legend><div class="opts"><label><input type="radio" name="status" id="b-have" value="have"><span>Lo tengo</span></label><label><input type="radio" name="status" id="b-want" value="want"><span>Lo quiero</span></label><label id="l-none"><input type="radio" name="status" id="b-none" value="none"><span>Me falta</span></label></div></fieldset>
+<fieldset><legend>Tipo</legend><div class="opts"><label><input type="radio" name="type" id="b-solo" value="solo"><span>Autoconclusivo</span></label><label><input type="radio" name="type" id="b-saga" value="saga"><span>De una saga</span></label></div></fieldset>
+<div class="box" id="sagabox"><label>Saga<input id="b-sname" name="sname" list="sagalist" autocomplete="off" placeholder="Elige una o escribe una nueva"></label><datalist id="sagalist"></datalist>
+<div class="two"><label>Tomo<input id="b-vol" name="vol" inputmode="decimal" autocomplete="off"></label><label>Tomos en total<input id="b-total" name="total" inputmode="numeric" autocomplete="off" placeholder="Si lo sabes"></label></div></div>
+<label>Título<input id="b-title" name="title" autocomplete="off"></label>
+<label>Autor<input id="b-author" name="author" autocomplete="off" list="authors"></label><datalist id="authors"></datalist>
+<fieldset><legend>Edición</legend><div class="opts"><label><input type="radio" name="edition" id="b-n" value="normal"><span>Normal</span></label><label><input type="radio" name="edition" id="b-e" value="especial"><span>Especial</span></label><label><input type="radio" name="edition" id="b-b" value="bolsillo"><span>Bolsillo</span></label></div></fieldset>
+<div class="pic" id="pic"><span id="p-box"></span><div><label class="file"><span id="p-txt">Añadir portada</span><input type="file" id="p-file" accept="image/*"></label><button type="button" id="p-del">Quitar portada</button></div></div>
+<details id="more"><summary>Editorial, ISBN y sinopsis</summary><label>Editorial<input id="b-pub" name="publisher" autocomplete="off"></label><label>ISBN<input id="b-isbn" name="isbn" autocomplete="off"></label><label>Sinopsis<textarea id="b-desc" name="description" rows="5"></textarea></label></details>
+<label>Notas<textarea id="b-notes" name="notes" rows="2" placeholder="Cantos pintados, tapa dura…"></textarea></label>
+<p class="err" id="b-err" role="alert" hidden></p>
+<div class="foot"><button class="main" id="b-save">Guardar</button><button id="b-more" value="more">Guardar y añadir otro</button><button type="button" class="del" id="b-del">Eliminar</button><button type="button" data-close>Cancelar</button></div>
+</form></dialog>
+
+<dialog id="d-saga" aria-labelledby="s-h"><form id="f-sag" novalidate>
+<h2 id="s-h">Nueva saga</h2>
+<label>Nombre<input id="s-name" name="name" autocomplete="off"></label>
+<label>Autor<input id="s-author" name="author" autocomplete="off" list="authors"></label>
+<label>Tomos en total<input id="s-total" name="total" inputmode="numeric" autocomplete="off" placeholder="Déjalo vacío si no lo sabes"></label>
+<label id="s-l-own">Tomos que ya tengo<input id="s-own" name="own" autocomplete="off" placeholder="Por ejemplo: 1-4, 6"></label>
+<p class="err" id="s-err" role="alert" hidden></p>
+<p id="s-warn" hidden>Se borra la saga. Los libros que tienes o quieres se quedan como autoconclusivos.</p>
+<div class="foot"><button class="main">Guardar</button><button type="button" class="del" id="s-del">Eliminar saga</button><button type="button" data-close>Cancelar</button></div>
+</form></dialog>
+<dialog id="d-gift" aria-labelledby="g-h"><form id="f-gift" novalidate>
+<h2 id="g-h">Reservar regalo</h2><p id="g-what"></p>
+<label>Tu nombre<input id="g-who" autocomplete="name"></label>
+<p>Lo verán las demás personas con el enlace de regalos. No aparece en el enlace de quien recibe el regalo.</p>
+<p class="err" id="g-err" role="alert" hidden></p>
+<div class="foot"><button class="main">Lo regalo yo</button><button type="button" data-close>Cancelar</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span></span><button id="undo">Deshacer</button></div>
+
+<script type="module" src="app.js"></script>
+</body></html>
