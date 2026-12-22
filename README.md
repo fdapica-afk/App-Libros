@@ -7,7 +7,7 @@ App web para el móvil: los libros que tengo, los que quiero, su edición (norma
 | Enlace | Puede | No puede |
 | --- | --- | --- |
 | De la persona dueña | Añadir, editar y borrar libros y sagas | Saber si algo está reservado: el servidor no le envía ese dato |
-| De regalos | Ver todo, reservar un libro y quitar reservas | Cambiar los libros |
+| De regalos | Ver los libros y los deseos, reservar un libro y quitar reservas | Cambiar los libros ni ver la lectura, las notas de lectura o los préstamos |
 
 Quien tiene un enlace entra sin cuenta ni contraseña, así que trátalos como una llave. **No pases el enlace de regalos a la persona dueña.** Si se escapa, crea uno nuevo en **Mis bibliotecas**.
 
@@ -34,4 +34,4 @@ npm run dev
 npm test
 ```
 
-`src/index.js` es la API, `src/search.js` la búsqueda y `public/` la web, sin paso de compilación.
+`src/index.js` es la API, `src/search.js` la búsqueda y `public/` la web, sin paso de compilación. El lector de códigos de barras es [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) 3.1.9 (MIT), copiado en `public/vendor/zxing`.

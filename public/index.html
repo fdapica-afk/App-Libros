@@ -22,16 +22,20 @@
 <select id="f-ed" aria-label="Edición"><option value="">Todas las ediciones</option><option value="normal">Normal</option><option value="especial">Edición especial</option><option value="bolsillo">Bolsillo</option></select>
 <select id="f-type" aria-label="Tipo"><option value="">Sagas y autoconclusivos</option><option value="saga">Solo de saga</option><option value="solo">Solo autoconclusivos</option></select>
 <select id="f-saga" aria-label="Estado de la saga"><option value="">Todas las sagas</option><option value="inc">Incompletas</option><option value="full">Completas</option></select>
+<select id="f-read" class="own" aria-label="Lectura y préstamos"><option value="">Leídos y sin leer</option><option value="pend">Pendientes</option><option value="reading">Leyendo</option><option value="read">Leídos</option><option value="loan">Prestados</option></select>
+<select id="sort-w" aria-label="Orden de los deseos"><option value="prio">Más deseados primero</option><option value="title">Por título</option><option value="author">Por autor</option><option value="new">Más recientes</option></select>
 <select id="sort" aria-label="Orden"><option value="title">Por título</option><option value="author">Por autor</option><option value="new">Más recientes</option></select>
 <button id="newsaga" class="own">Nueva saga</button>
 </div>
 <div id="list"></div>
+<section id="backup" class="own" hidden><h2>Copia de seguridad</h2><p>Guarda de vez en cuando una copia en tu móvil o en la nube.</p><div class="foot"><button id="k-save">Descargar copia</button><button id="k-csv">Descargar lista para Excel</button><label class="file">Restaurar una copia<input type="file" id="k-file" accept=".json,application/json"></label></div></section>
 </main>
 
 <dialog id="d-book" aria-labelledby="b-h"><form id="f-book" novalidate>
 <h2 id="b-h">Añadir libro</h2>
-<div class="box" id="finder"><label for="b-find">Busca por título o ISBN y rellenamos la ficha</label><div class="find"><input id="b-find" type="search" autocomplete="off" enterkeyhint="search"><button type="button" id="b-go">Buscar</button></div><p id="b-msg" role="status" hidden></p><div id="hits"></div></div>
+<div class="box" id="finder"><label for="b-find">Busca por título o ISBN y rellenamos la ficha</label><div class="find"><input id="b-find" type="search" autocomplete="off" enterkeyhint="search"><button type="button" id="b-go">Buscar</button></div><button type="button" id="b-scan">Escanear código de barras</button><p id="b-msg" role="status" hidden></p><div id="hits"></div></div>
 <fieldset><legend>Estado</legend><div class="opts"><label><input type="radio" name="status" id="b-have" value="have"><span>Lo tengo</span></label><label><input type="radio" name="status" id="b-want" value="want"><span>Lo quiero</span></label><label id="l-none"><input type="radio" name="status" id="b-none" value="none"><span>Me falta</span></label></div></fieldset>
+<fieldset id="l-prio"><legend>¿Cuánta ilusión te hace?</legend><div class="opts"><label><input type="radio" name="prio" id="b-p3" value="3"><span>Me encantaría</span></label><label><input type="radio" name="prio" id="b-p2" value="2"><span>Me gusta</span></label><label><input type="radio" name="prio" id="b-p1" value="1"><span>Sin prisa</span></label></div></fieldset>
 <fieldset><legend>Tipo</legend><div class="opts"><label><input type="radio" name="type" id="b-solo" value="solo"><span>Autoconclusivo</span></label><label><input type="radio" name="type" id="b-saga" value="saga"><span>De una saga</span></label></div></fieldset>
 <div class="box" id="sagabox"><label>Saga<input id="b-sname" name="sname" list="sagalist" autocomplete="off" placeholder="Elige una o escribe una nueva"></label><datalist id="sagalist"></datalist>
 <div class="two"><label>Tomo<input id="b-vol" name="vol" inputmode="decimal" autocomplete="off"></label><label>Tomos en total<input id="b-total" name="total" inputmode="numeric" autocomplete="off" placeholder="Si lo sabes"></label></div></div>
@@ -40,6 +44,11 @@
 <fieldset><legend>Edición</legend><div class="opts"><label><input type="radio" name="edition" id="b-n" value="normal"><span>Normal</span></label><label><input type="radio" name="edition" id="b-e" value="especial"><span>Especial</span></label><label><input type="radio" name="edition" id="b-b" value="bolsillo"><span>Bolsillo</span></label></div></fieldset>
 <div class="pic" id="pic"><span id="p-box"></span><div><label class="file"><span id="p-txt">Añadir portada</span><input type="file" id="p-file" accept="image/*"></label><button type="button" id="p-del">Quitar portada</button></div></div>
 <details id="more"><summary>Editorial, ISBN y sinopsis</summary><label>Editorial<input id="b-pub" name="publisher" autocomplete="off"></label><label>ISBN<input id="b-isbn" name="isbn" autocomplete="off"></label><label>Sinopsis<textarea id="b-desc" name="description" rows="5"></textarea></label></details>
+<div class="box" id="mybox"><p>Solo tú ves la lectura y los préstamos.</p>
+<fieldset><legend>Lectura</legend><div class="opts"><label><input type="radio" name="read" id="b-r0" value=""><span>Pendiente</span></label><label><input type="radio" name="read" id="b-r1" value="reading"><span>Leyendo</span></label><label><input type="radio" name="read" id="b-r2" value="read"><span>Leído</span></label></div></fieldset>
+<fieldset id="l-rate"><legend>Mi nota</legend><div class="opts rate"><label><input type="radio" name="rating" id="b-n0" value=""><span>Sin nota</span></label><label><input type="radio" name="rating" id="b-n1" value="1"><span>1</span></label><label><input type="radio" name="rating" id="b-n2" value="2"><span>2</span></label><label><input type="radio" name="rating" id="b-n3" value="3"><span>3</span></label><label><input type="radio" name="rating" id="b-n4" value="4"><span>4</span></label><label><input type="radio" name="rating" id="b-n5" value="5"><span>5</span></label></div></fieldset>
+<label id="l-review">Mi comentario<textarea id="b-review" name="review" rows="2"></textarea></label>
+<div class="two"><label>Prestado a<input id="b-loan" name="loan" autocomplete="off" placeholder="Nadie"></label><label>Desde<input id="b-since" name="since" type="date"></label></div></div>
 <label>Notas<textarea id="b-notes" name="notes" rows="2" placeholder="Cantos pintados, tapa dura…"></textarea></label>
 <p class="err" id="b-err" role="alert" hidden></p>
 <div class="foot"><button class="main" id="b-save">Guardar</button><button id="b-more" value="more">Guardar y añadir otro</button><button type="button" class="del" id="b-del">Eliminar</button><button type="button" data-close>Cancelar</button></div>
@@ -55,6 +64,10 @@
 <p id="s-warn" hidden>Se borra la saga. Los libros que tienes o quieres se quedan como autoconclusivos.</p>
 <div class="foot"><button class="main">Guardar</button><button type="button" class="del" id="s-del">Eliminar saga</button><button type="button" data-close>Cancelar</button></div>
 </form></dialog>
+<dialog id="d-scan" aria-labelledby="c-h"><div class="scan"><h2 id="c-h">Escanear código de barras</h2><div class="cam"><video id="c-v" playsinline muted></video></div><p id="c-msg" role="status"></p><button data-close>Cancelar</button></div></dialog>
+
+<dialog id="d-rest" aria-labelledby="k-h"><form id="f-rest"><h2 id="k-h">Restaurar copia</h2><p id="k-p"></p><p class="err" id="k-err" role="alert" hidden></p><div class="foot"><button class="main" id="k-ok">Restaurar</button><button type="button" id="k-no" data-close>Cancelar</button></div></form></dialog>
+
 <dialog id="d-gift" aria-labelledby="g-h"><form id="f-gift" novalidate>
 <h2 id="g-h">Reservar regalo</h2><p id="g-what"></p>
 <label>Tu nombre<input id="g-who" autocomplete="name"></label>

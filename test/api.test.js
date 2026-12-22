@@ -96,6 +96,34 @@ test('eliminar pide el nombre y solo borra esa biblioteca', async () => {
   assert.equal((await call('/lib/' + b.id, { key: b.owner })).json().books.length, 1);
 });
 
+test('lectura y préstamos no llegan al enlace de regalos, y la ilusión sí', async () => {
+  const a = await create('L'), P = (o) => call(`/lib/${a.id}/books/x`, { key: a.owner, method: 'PUT', body: book(o) });
+  const get = async (key) => (await call('/lib/' + a.id, { key })).json().books[0];
+  await P({ status: 'have', prio: 3, read: 'read', rating: 4, review: 'Secreto', loan: { who: 'Luis', since: '2026-12-01' } });
+  const own = await get(a.owner);
+  assert.deepEqual([own.read, own.rating, own.review, own.loan], ['read', 4, 'Secreto', { who: 'Luis', since: '2026-12-01' }]);
+  for (const key of [a.gift, pass]) {
+    const b = await get(key);
+    assert.equal(b.prio, 3);
+    for (const k of ['read', 'rating', 'review', 'loan']) assert.ok(!(k in b), k);
+  }
+  // Una versión anterior de la app no manda estos campos: se conservan.
+  await P({ status: 'have' });
+  assert.equal((await get(a.owner)).loan.who, 'Luis');
+  await P({ status: 'have', loan: null, rating: 9, prio: 7 });
+  const b = await get(a.owner);
+  assert.deepEqual([b.loan, b.rating, b.prio], [null, null, 2]);
+});
+
+test('pasar a «Tengo» responde igual con o sin reserva', async () => {
+  const a = await create('T'), P = (id, status) => call(`/lib/${a.id}/books/${id}`, { key: a.owner, method: 'PUT', body: book({ status }) });
+  await P('con', 'want'); await P('sin', 'want');
+  await call(`/lib/${a.id}/claims/b:con`, { key: a.gift, method: 'PUT', body: { who: 'Tía' } });
+  const x = await P('con', 'have'), y = await P('sin', 'have');
+  assert.deepEqual([x.status, x.text], [y.status, y.text]);
+  assert.equal((await call('/lib/' + a.id, { key: a.gift })).json().claims.length, 1);
+});
+
 test('valida los datos y guarda portadas JPG', async () => {
   const a = await create('D'), P = (o) => call(`/lib/${a.id}/books/x`, { key: a.owner, method: 'PUT', body: book(o) });
   assert.equal((await P({ status: 'x' })).status, 400);

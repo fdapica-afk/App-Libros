@@ -36,7 +36,17 @@ const ID = /^[\w-]{1,64}$/;
 const number = (v, min, max) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
 const COVER = /^(https:\/\/(books\.google\.com|covers\.openlibrary\.org)\/|\/api\/covers\/[\w-]+$)/;
 
-function cleanBook(d) {
+// Lectura y préstamos son privados: el enlace de regalos no los recibe.
+const PRIVATE = ['read', 'rating', 'review', 'loan'];
+function cleanLoan(v) {
+  const who = text(v?.who, 60);
+  return who ? { who, since: /^\d{4}-\d{2}-\d{2}$/.test(v.since) ? v.since : null } : null;
+}
+
+// `old` completa lo que no mande una versión anterior de la app que siga abierta.
+function cleanBook(given, old) {
+  const d = { ...given };
+  for (const k of ['prio', ...PRIVATE]) if (d[k] === undefined) d[k] = old?.[k];
   const sagaId = typeof d.sagaId === 'string' && ID.test(d.sagaId) ? d.sagaId : null;
   const vol = sagaId ? number(d.vol, 0, 999) : null;
   if (sagaId && vol === null) throw new Fail(400, 'Indica el número de tomo.');
@@ -47,6 +57,8 @@ function cleanBook(d) {
     title: text(d.title, 300), author: text(d.author, 300), publisher: text(d.publisher, 200),
     isbn: text(d.isbn, 20), description: text(d.description, 4000), notes: text(d.notes, 1000),
     status: d.status, edition: d.edition, sagaId, vol,
+    prio: [1, 2, 3].includes(d.prio) ? d.prio : 2, read: ['reading', 'read'].includes(d.read) ? d.read : '',
+    rating: Number.isInteger(d.rating) ? number(d.rating, 1, 5) : null, review: text(d.review, 2000), loan: cleanLoan(d.loan),
     cover: COVER.test(cover) ? cover : null, created: number(d.created, 0, 1e14) ?? Date.now(),
   };
 }
@@ -168,6 +180,7 @@ async function library(req, env, lib, kind, id) {
     ]);
     const out = { name: row.name, role: who, books: b.results.map((x) => ({ ...JSON.parse(x.data), id: x.id })), sagas: s.results };
     // Las reservas solo se leen y se envían con el enlace de regalos.
+    if (who === 'gift') for (const b of out.books) for (const k of PRIVATE) delete b[k];
     if (who === 'gift') out.claims = (await db.prepare('SELECT item, title, who, created FROM claims WHERE lib = ?').bind(lib).all()).results;
     return json(out);
   }
@@ -209,7 +222,7 @@ async function library(req, env, lib, kind, id) {
       await db.prepare('DELETE FROM books WHERE lib = ? AND id = ?').bind(lib, id).run();
       return ok();
     }
-    const book = cleanBook(await body(req));
+    const book = cleanBook(await body(req), old);
     const jobs = [db.prepare('INSERT INTO books VALUES (?, ?, ?) ON CONFLICT (lib, id) DO UPDATE SET data = excluded.data').bind(lib, id, JSON.stringify(book))];
     // Si el libro cambia de saga o de tomo, su reserva lo acompaña.
     if (old && itemKey(id, old) !== itemKey(id, book))
