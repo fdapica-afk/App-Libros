@@ -10,7 +10,15 @@ let ro=false,claims=[],dates=[],lib='',key='',giving=null,hits=[],pic={src:'',bl
 const open=new Set();
 const sagaOf=b=>b.sagaId?sagas.find(s=>s.id===b.sagaId):null;
 const col=k=>PAL[[...fold(k)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7)%PAL.length];
-const colOf=b=>{const s=sagaOf(b);return col(s?s.name:(b.title||'')+(b.author||''))};
+const groupOf=b=>sagaOf(b)?'s:'+b.sagaId:'b:'+b.id;
+const colOf=b=>{const s=sagaOf(b);return paint.get(b.id||s?groupOf(b):'')||col(s?s.name:(b.title||'')+(b.author||''))};
+// Los colores se alternan en la estantería. Cada saga tiene uno solo, el mismo en todas las pestañas,
+// y nunca el de los libros que tiene al lado.
+let paint=new Map();
+function repaint(){const lists=[...['have','want'].map(t=>sorted(books.filter(b=>b.status===t),t).map(groupOf)),[...sagas].sort((a,b)=>by(a.name,b.name)).map(s=>'s:'+s.id)],near=new Map();
+  for(const l of lists)l.forEach((g,i)=>{const n=near.get(g)||new Set();near.set(g,n);for(const x of[l[i-1],l[i+1]])if(x&&x!==g)n.add(x)});
+  paint=new Map();let last=-1;
+  for(const[g,n]of near){const used=new Set([...n].map(x=>paint.get(x))),turn=PAL.map((_,i)=>(last+1+i)%PAL.length);last=turn.find(i=>!used.has(PAL[i]))??turn[0];paint.set(g,PAL[last])}}
 const okCover=u=>/^(https:\/\/(books\.google\.com|covers\.openlibrary\.org)\/|\/api\/covers\/)/.test(u||'')?u:'';
 const imgSrc=u=>/^https:/.test(u)?'/api/img?u='+encodeURIComponent(u):u;
 const cover=b=>okCover(b.cover)?`<img class="cov" loading="lazy" referrerpolicy="no-referrer" src="${esc(imgSrc(b.cover))}" alt="Portada de ${esc(nameOf(b))}" style="${css(b)}">`:`<span class="cov" aria-hidden="true" style="${css(b)}">${esc(nameOf(b))}</span>`;
@@ -47,16 +55,16 @@ function spine(b,vol,sid){const k=b?`data-b="${esc(b.id)}"`:`data-slot="${esc(si
   const state={have:'lo tengo',want:'lo quiero',none:'me falta'}[s];
   return `<button class="spine ${s==='have'?'':s} ${b?esc(b.edition):''}" ${k} style="${b?css(b):''}" title="${esc((b?nameOf(b):'Tomo '+num(vol))+', '+state)}" aria-label="${esc((b?nameOf(b):'Tomo '+num(vol))+', '+state)}"><span>${esc(t)}</span>${vol!=null?`<i>${esc(num(vol))}</i>`:''}</button>`}
 
-function rows(){const q=fold($('q').value),e=$('f-ed').value,t=$('f-type').value,o=$(tab==='want'?'sort-w':'sort').value,l=!ro&&tab==='have'?$('f-read').value:'';
-  const key=b=>{const s=sagaOf(b);return s?s.name+' '+String(b.vol??0).padStart(6,'0'):b.title||''};
-  return books.filter(b=>b.status===tab&&(!e||b.edition===e)&&(!t||(t==='saga')===!!sagaOf(b))&&(!l||(l==='loan'?!!b.loan:l==='pend'?!b.read:b.read===l))&&(!q||fold([b.title,b.author,sagaOf(b)?.name,b.notes].join(' ')).includes(q)))
-  .sort((a,b)=>o==='new'?(b.created||0)-(a.created||0):(o==='author'?by(a.author||'~',b.author||'~'):o==='prio'?(b.prio||2)-(a.prio||2):0)||by(key(a),key(b)))}
+function sorted(list,t){const o=$(t==='want'?'sort-w':'sort').value,key=b=>{const s=sagaOf(b);return s?s.name+' '+String(b.vol??0).padStart(6,'0'):b.title||''};
+  return list.sort((a,b)=>o==='new'?(b.created||0)-(a.created||0):(o==='author'?by(a.author||'~',b.author||'~'):o==='prio'?(b.prio||2)-(a.prio||2):0)||by(key(a),key(b)))}
+function rows(){const q=fold($('q').value),e=$('f-ed').value,t=$('f-type').value,l=!ro&&tab==='have'?$('f-read').value:'';
+  return sorted(books.filter(b=>b.status===tab&&(!e||b.edition===e)&&(!t||(t==='saga')===!!sagaOf(b))&&(!l||(l==='loan'?!!b.loan:l==='pend'?!b.read:b.read===l))&&(!q||fold([b.title,b.author,sagaOf(b)?.name,b.notes].join(' ')).includes(q))),tab)}
 function sagaRows(){const q=fold($('q').value),f=$('f-saga').value;
   return sagas.map(s=>{const v=slots(s),miss=v.filter(x=>st(x[1])!=='have'),have=v.length-miss.length;return{s,v,miss,have,full:!!s.total&&!miss.length}})
   .filter(x=>(!f||(f==='full')===x.full)&&(!q||fold(x.s.name+' '+x.s.author+' '+x.v.map(y=>y[1]?.title||'').join(' ')).includes(q))).sort((a,b)=>by(a.s.name,b.s.name))}
 const meta=b=>{const s=sagaOf(b);return [b.author,s?`Saga ${s.name}, tomo ${num(b.vol)}`:'Autoconclusivo',ED[b.edition],b.publisher].filter(Boolean).join(' · ')};
 
-function render(){
+function render(){repaint();
   for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
   for(const k of['have','want'])$('n-'+k).textContent=ready?books.filter(b=>b.status===k).length:'';
   $('n-sagas').textContent=ready?sagas.length:'';$('n-gifts').textContent=ready?claims.length:'';
