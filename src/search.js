@@ -1,5 +1,5 @@
 // Busca por título, autor o ISBN. Google Books si hay clave; si no, o si no da nada, Open Library.
-import { inSpanish } from './catalogo.js';
+import { inSpanish, norm, sameAuthor, volumesTitled } from './catalogo.js';
 
 const https = (u) => (typeof u === 'string' ? u.replace(/^http:/, 'https:') : '');
 
@@ -86,7 +86,13 @@ async function openLibrary(q, isbn) {
   return spanish.length ? spanish : find(words);
 }
 
-export const search = async (raw, env) => (await find(raw, env)).map(inSpanish);
+// Los tomos del catálogo salen aunque el buscador externo no los tenga o no responda.
+export async function search(raw, env) {
+  const mine = volumesTitled(raw);
+  const found = await find(raw, env).catch((e) => { if (!mine.length) throw e; console.warn(e.message); return []; });
+  return withCatalogue(mine, found.map(inSpanish));
+}
+export const withCatalogue = (mine, found) => [...mine.filter((m) => !found.some((b) => sameAuthor(b.author, m.author) && (norm(b.title) === norm(m.title) || (b.vol === m.vol && [m.saga, m.sagaAlt].includes(b.saga))))), ...found];
 
 async function find(raw, env) {
   const q = raw.trim().slice(0, 200), isbn = isbnOf(q);

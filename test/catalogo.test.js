@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byKey, inSpanish, matching, named } from '../src/catalogo.js';
+import { byKey, inSpanish, matching, named, volumesTitled } from '../src/catalogo.js';
 import { merge } from '../src/series.js';
+import { withCatalogue } from '../src/search.js';
 import extras from '../src/extras.json' with { type: 'json' };
 import wikidata from '../src/catalogo.json' with { type: 'json' };
 
@@ -48,4 +49,16 @@ test('el catálogo está bien formado', () => {
     assert.equal(new Set(vols.map((v) => v[0])).size, vols.length, key);
     assert.ok(vols.every(([n, es, en]) => typeof n === 'number' && (es || en)), key);
   }
+});
+
+test('un tomo del catálogo sale en la búsqueda aunque el buscador externo no lo tenga', () => {
+  const [b] = volumesTitled('el dia de la trilla');
+  assert.deepEqual([b.title, b.author, b.saga, b.vol], ['El día de la Trilla', 'Rebecca Yarros', 'Empíreo', 3.5]);
+  assert.equal(first('el dia de la trilla'), 'Empíreo');
+  const other = { title: 'Otro', author: 'Otra', saga: '', vol: null };
+  assert.deepEqual(withCatalogue([b], [other]).map((x) => x.title), ['El día de la Trilla', 'Otro']);
+  assert.equal(withCatalogue([b], [{ ...b, title: 'EL DIA DE LA TRILLA', isbn: '1' }]).length, 1, 'no se repite');
+  const v = merge(byKey('empireo'), [], []);
+  assert.deepEqual(v.map((x) => x.vol), [1, 2, 3, 3.5]);
+  assert.match(v[3].cover, /^https:\/\/books\.google\.com\/books\//);
 });

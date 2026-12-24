@@ -52,6 +52,18 @@ export function ofBook(title, author) {
   return null;
 }
 
+// Tomos del catálogo cuyo título es lo buscado (o empieza así), como resultados de búsqueda.
+export function volumesTitled(raw, max = 3) {
+  const q = norm(raw), out = [];
+  if (q.length < 5) return out;
+  const fits = (t) => { const n = norm(t); return n === q || (q.length > 6 && n.startsWith(q)); };
+  for (const s of all()) {
+    if (!s.titles.includes(`|${q}`)) continue;
+    for (const [vol, es, en, cover] of s.vols) if (fits(es) || fits(en)) out.push({ title: es || en, author: s.author, saga: s.name, sagaAlt: s.alt, vol, publisher: '', year: '', description: '', isbn: '', cover: cover || '' });
+  }
+  return out.sort((a, b) => (norm(b.title) === q) - (norm(a.title) === q)).slice(0, max);
+}
+
 export const named = (name, author) => all().find((s) => (sameName(s.name, name) || sameName(s.alt, name)) && (!author || sameAuthor(s.author, author))) || null;
 
 // Completa la saga de un resultado de búsqueda o traduce su nombre. «sagaAlt» es el otro nombre, por si ya se guardó con él.

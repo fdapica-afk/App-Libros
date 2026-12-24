@@ -3,7 +3,8 @@
 curl -s https://query.wikidata.org/sparql -H 'accept: application/sparql-results+json' -H 'user-agent: app-libros' \
   --data-urlencode query@scripts/sagas.rq -o /tmp/sagas.json && python3 scripts/catalogo.py /tmp/sagas.json
 Las sagas que faltan en Wikidata se escriben a mano en src/extras.json, con el mismo formato:
-[clave, nombre en español, nombre original, autor, [[tomo, título en español, título original], …]]
+[clave, nombre en español, nombre original, autor, [[tomo, título en español, título original, portada (opcional)], …]]
+Los relatos y libros complementarios llevan un número intermedio, como 3.5.
 """
 import datetime, json, re, sys
 

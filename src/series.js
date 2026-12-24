@@ -45,10 +45,10 @@ export function merge(s, all, spanish) {
   const es = new Map(spanish.map((d) => [d.key, d.editions?.docs?.[0]])), ids = {};
   for (const d of all) (d.series_name || []).forEach((n, i) => { if (sameName(n, s.alt || s.name) && d.series_key?.[i]) ids[d.series_key[i]] = (ids[d.series_key[i]] || 0) + 1; });
   const key = Object.keys(ids).sort((a, b) => ids[b] - ids[a])[0], more = key ? volumesOf(key, all, spanish) : [];
-  const mine = s.vols.map(([vol, t, original]) => {
+  const mine = s.vols.map(([vol, t, original, own]) => {
     const names = [norm(t), norm(original)].filter(Boolean), at = more.find((m) => m.vol === vol);
     const d = all.find((x) => names.includes(norm(cleanTitle(x.title))) || names.includes(norm(cleanTitle(es.get(x.key)?.title)))), e = d && es.get(d.key);
-    return { vol, title: t || (at?.translated && at.title) || original, translated: !!(t || at?.translated), author: s.author, cover: olCover(e?.cover_i) || olCover(d?.cover_i) || at?.cover || '' };
+    return { vol, title: t || (at?.translated && at.title) || original, translated: !!(t || at?.translated), author: s.author, cover: olCover(e?.cover_i) || olCover(d?.cover_i) || at?.cover || own || '' };
   });
   const extra = more.filter((m) => Number.isInteger(m.vol) && m.vol > 0 && !mine.some((v) => v.vol === m.vol || norm(v.title) === norm(m.title)));
   return [...mine, ...extra].sort((a, b) => a.vol - b.vol);
