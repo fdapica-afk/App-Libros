@@ -1,3 +1,4 @@
+import{vestir}from'./epoca.js';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fold=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const PAL=[['#f2b632','#2b1d00'],['#d8432b','#fff'],['#f4efe2','#17343a'],['#28356f','#fff'],['#ef8fa3','#3a0a16'],['#7fc4c9','#06282d'],['#7a2946','#fff'],['#e8743b','#2a0d00']];
@@ -14,7 +15,7 @@ const groupOf=b=>sagaOf(b)?'s:'+b.sagaId:'b:'+b.id;
 const colOf=b=>{const s=sagaOf(b);return paint.get(b.id||s?groupOf(b):'')||col(s?s.name:(b.title||'')+(b.author||''))};
 // Los colores se alternan en la estantería. Cada saga tiene uno solo, el mismo en todas las pestañas,
 // y nunca el de los libros que tiene al lado.
-let paint=new Map(),filters=false,view='mix';
+let paint=new Map(),filters=false,view='covers';
 function repaint(){const lists=[...['have','want'].map(t=>sorted(books.filter(b=>b.status===t),t).map(groupOf)),[...sagas].sort((a,b)=>by(a.name,b.name)).map(s=>'s:'+s.id)],near=new Map();
   for(const l of lists)l.forEach((g,i)=>{const n=near.get(g)||new Set();near.set(g,n);for(const x of[l[i-1],l[i+1]])if(x&&x!==g)n.add(x)});
   paint=new Map();let last=-1;
@@ -66,7 +67,7 @@ function sagaRows(){const q=fold($('q').value),f=$('f-saga').value;
   .filter(x=>(!f||(f==='full')===x.full)&&(!q||fold(x.s.name+' '+x.s.author+' '+x.v.map(y=>y[1]?.title||'').join(' ')).includes(q))).sort((a,b)=>by(a.s.name,b.s.name))}
 const meta=b=>{const s=sagaOf(b);return [b.author,s?`Saga ${s.name}, tomo ${num(b.vol)}`:'Autoconclusivo',ED[b.edition],b.publisher].filter(Boolean).join(' · ')};
 
-function render(){repaint();document.body.classList.toggle('xmas',xmas());
+function render(){repaint();DECO=vestir();
   for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
   for(const k of['have','want'])$('n-'+k).textContent=ready?books.filter(b=>b.status===k).length:'';
   $('n-sagas').textContent=ready?sagas.length:'';$('n-gifts').textContent=ready?claims.length:'';
@@ -91,8 +92,7 @@ function render(){repaint();document.body.classList.toggle('xmas',xmas());
 const mine=b=>[[READ[b.read],b.rating?`nota ${b.rating} de 5`:''].filter(Boolean).join(', ').replace(/^n/,'N'),b.review?`«${b.review}»`:''].filter(Boolean).map(t=>`<small>${esc(t)}</small>`).join('')+(b.loan?`<small class="love">Prestado a ${esc(b.loan.who)}${b.loan.since?` desde el ${esc(nice(b.loan.since))}`:''}</small>`:'');
 // Librería: los libros de pie en baldas, con las portadas de frente. En «Estantería», de cada saga se ve
 // la portada del primer tomo y los demás enseñan el lomo; en «Portadas», todos de frente.
-const DECO=[['vela',62],['farol',84],['planta',80],['huevo',72],['taza',96],['bola',80]];
-const xmas=(d=new Date())=>d.getMonth()===11||(d.getMonth()===0&&d.getDate()<=6);
+let DECO=vestir();
 const hash=k=>[...String(k)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
 const deco=i=>{const[n,w]=DECO[i%DECO.length];return `<img class="deco" src="deco/${n}.svg" width="${w}" alt="">`};
 const balda=(x,cls='')=>`<div class="balda ${cls}"><div class="fila">${x}</div></div>`;
@@ -397,7 +397,7 @@ function enter(){const pass=store('admin');$('mine').hidden=!pass;
   const link=m[1]+(m[2]?'.'+m[2]:'');lib=m[1];key=m[2]||pass;store('last',link);if(!location.hash)history.replaceState(null,'','#'+link);
   // En el móvil de quien administra, un enlace abierto queda guardado en «Mis bibliotecas».
   if(pass&&m[2])fetch(`/api/admin/libraries/${lib}/links`,{method:'POST',headers:{authorization:'Bearer '+pass,'content-type':'application/json'},body:JSON.stringify({key})}).catch(()=>{});
-  view=['mix','covers','list'].find(v=>v===store('view'))||'mix';ready=false;books=[];sagas=[];claims=[];dates=[];render();load()}
+  view=['mix','covers','list'].find(v=>v===store('view'))||'covers';ready=false;books=[];sagas=[];claims=[];dates=[];render();load()}
 // Si una portada no carga, se ve la tapa de color en su lugar.
 document.addEventListener('error',e=>{const i=e.target;if(i.tagName!=='IMG'||!i.classList.contains('cov'))return;const s=document.createElement('span');s.className='cov';s.style.cssText=i.style.cssText||'--c:#12525e;--t:#fff';s.textContent=i.alt.replace(/^Portada( de )?/,'');i.replaceWith(s)},true);
 addEventListener('hashchange',enter);

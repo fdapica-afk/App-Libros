@@ -27,6 +27,10 @@ Sin configurar nada se usa Open Library. Para usar también Google Books, crea u
 
 Las sagas en español salen de `src/catalogo.json` (Wikidata, CC0; se rehace con `scripts/catalogo.py`) y de `src/extras.json`, donde se pueden añadir a mano las que falten.
 
+### Estilo según la época del año
+
+La librería cambia sola con la fecha: invierno, Carnaval, primavera, Día del Libro, verano, otoño, Halloween y Navidad. Las fechas y los adornos están en `public/epoca.js`, los colores en `public/style.css` y los dibujos se generan con `python3 scripts/decorado.py`.
+
 ## Desarrollo
 
 ```sh

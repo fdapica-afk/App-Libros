@@ -1,3 +1,4 @@
+import { vestir } from './epoca.js';
 const $ = (i) => document.getElementById(i);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
@@ -23,6 +24,7 @@ const url = (l, who) => `${location.origin}/#${l.id}.${l.links[who]}`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function render() {
+  vestir();
   $('login').hidden = !!pass; $('add').hidden = $('bye').hidden = !pass;
   $('list').innerHTML = !pass ? '' : libs.map((l) => `<section class="saga"><div class="shead"><div><h2>${esc(l.name)}</h2><p>Tiene ${plural(l.have, 'libro', 'libros')} y quiere ${plural(l.want, 'libro', 'libros')}</p></div></div>
     <div class="foot" style="margin-top:14px"><a class="btn main" href="/#${esc(l.id)}">Ver biblioteca</a><button data-act="name" data-id="${esc(l.id)}">Cambiar nombre</button></div>

@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--bg:#16301f;--ink:#f6f0df;--soft:#c3cfb9;--line:#ffffff2b;--field:#0f2417;--wall:#efcf55;--accent:#efcf55;--onaccent:#2a2205;--tint:#ffffff17;--warn:#ffa08a;--gold:#c9a548}
+:root{color-scheme:dark;--ink:#f6f0df;--soft:#cfd0c0;--line:#ffffff2b;--wall:#efcf55;--accent:#efcf55;--onaccent:#2a2205;--tint:#ffffff17;--warn:#ffa08a;--gold:#c9a548}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
@@ -114,15 +114,24 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:500;padding:0 0 4px}
 @media(max-width:560px){nav{flex-wrap:wrap}.ro nav button{padding:6px;font-size:17px}}
 .feast button{flex:none}.luck .main{white-space:nowrap}.who{flex:1 1 100%}
 
-/* Librería: pared verde, baldas con cenefa y barras de cristal. De diciembre a Reyes se viste de Navidad. */
-body{min-height:100vh;background:radial-gradient(120% 60vh at 50% 0,#2c573a66,#0000 70%),repeating-linear-gradient(90deg,#0b1c12 0 2px,#ffffff0d 2px 3px,#0000 3px 58px,#00000026 58px 62px),#1a3725;background-attachment:fixed;padding-bottom:96px}
+/* Librería: pared de madera, baldas con cenefa y barras de cristal. Los colores y dibujos cambian con la época (epoca.js). */
+body{--bg:hsl(var(--h) var(--s) 14%);--field:hsl(var(--h) var(--s) 10%)}
+.e-navidad{--h:143;--s:36%;--barra:#173121;--guirnalda:url(deco/guirnalda-navidad.svg);--canto:url(deco/canto-navidad.svg);--cae:url(deco/copo.svg)}
+.e-invierno{--h:212;--s:42%;--barra:#152333;--guirnalda:url(deco/guirnalda-invierno.svg);--canto:url(deco/canto-invierno.svg);--cae:url(deco/copo.svg)}
+.e-primavera{--h:92;--s:27%;--barra:#232d1a;--guirnalda:url(deco/guirnalda-primavera.svg);--canto:url(deco/canto-primavera.svg);--cae:url(deco/petalo.svg)}
+.e-verano{--h:192;--s:58%;--barra:#0f3038;--guirnalda:url(deco/guirnalda-verano.svg);--canto:url(deco/canto-verano.svg);--cae:url(deco/luz.svg)}
+.e-otono{--h:20;--s:44%;--barra:#331e14;--guirnalda:url(deco/guirnalda-otono.svg);--canto:url(deco/canto-otono.svg);--cae:url(deco/hoja.svg)}
+.e-halloween{--h:274;--s:36%;--barra:#251731;--guirnalda:url(deco/guirnalda-halloween.svg);--canto:url(deco/canto-halloween.svg);--cae:url(deco/murcielago.svg);--accent:#ffab3d;--wall:#ffab3d}
+.e-carnaval{--h:318;--s:42%;--barra:#33152a;--guirnalda:url(deco/guirnalda-carnaval.svg);--canto:url(deco/canto-carnaval.svg);--cae:url(deco/confeti.svg)}
+.e-libro{--h:352;--s:44%;--barra:#331418;--guirnalda:url(deco/guirnalda-libro.svg);--canto:url(deco/canto-libro.svg);--cae:url(deco/petalo-rojo.svg)}
+body{min-height:100vh;background:radial-gradient(120% 60vh at 50% 0,hsl(var(--h) var(--s) 26%/.4),#0000 70%),repeating-linear-gradient(90deg,hsl(var(--h) var(--s) 8%) 0 2px,#ffffff0d 2px 3px,#0000 3px 58px,#00000026 58px 62px),hsl(var(--h) var(--s) 16%);background-attachment:fixed;padding-bottom:96px}
 header{background:none;padding-top:22px}h1{letter-spacing:-.01em;text-shadow:0 2px 10px #0008}
 #sub{font:italic 600 21px/1.3 "Cormorant Garamond",Georgia,serif;color:#e6dfc6}
 .key{color:#e6dfc6}main{padding-bottom:30px}
 button,.btn,.file{border-radius:22px}.main{border-radius:22px}input,select,textarea{border-radius:14px}
 .btn,header .btn,.bar>button,.views,.foot button:not(.main),.acts button:not(.main),.tools button{background:#ffffff1f;border-color:#ffffff30;color:var(--ink)}
 .del.del.del{color:var(--warn)}
-nav{position:fixed;z-index:5;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);margin:0;padding:5px;gap:2px;flex-wrap:nowrap;border-radius:32px;background:#3f5a47d9;border:1px solid #ffffff3d;box-shadow:0 10px 30px #000a;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+nav{position:fixed;z-index:5;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);margin:0;padding:5px;gap:2px;flex-wrap:nowrap;border-radius:32px;background:hsl(var(--h) calc(var(--s)*.6) 30%/.85);border:1px solid #ffffff3d;box-shadow:0 10px 30px #000a;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 nav button,.ro nav button{display:grid;justify-items:center;align-content:center;border:0;border-radius:27px;min-height:52px;padding:4px 14px;font-size:16px;line-height:1.15;color:#f6f0df}
 nav button[aria-pressed=true]{background:var(--accent);color:var(--onaccent)}nav b{margin:0;font-size:14px;opacity:.85}
 @media(max-width:560px){nav button,.ro nav button{padding:4px 10px;font-size:15px}.ro nav button{padding:4px 8px}}
@@ -130,10 +139,8 @@ nav button[aria-pressed=true]{background:var(--accent);color:var(--onaccent)}nav
 .views button{border:0;background:none;min-height:38px;padding:4px 13px}.views [aria-pressed=true]{background:var(--accent);color:var(--onaccent);font-weight:700}
 .tools{padding-block:12px 4px}
 .case,.balda.solo{margin-top:6px}
-.balda{position:relative;padding:46px 6px 0;margin-inline:-6px;background:url(deco/guirnalda-hiedra.svg) 0 0/260px 74px repeat-x,linear-gradient(#0000 70%,#0005)}
-.xmas .balda{background-image:url(deco/guirnalda-navidad.svg),linear-gradient(#0000 70%,#0005)}
-.balda::after,.shelf::after{content:"";display:block;height:24px;margin-inline:-6px;border-top:5px solid #3f6b4d;border-bottom:3px solid #0d2015;border-radius:2px;background:#22442e url(deco/canto-hiedra.svg) 0 50%/57px 16px repeat-x;box-shadow:0 10px 16px #0007}
-.xmas .balda::after{background-image:url(deco/canto-navidad.svg)}
+.balda{position:relative;padding:46px 6px 0;margin-inline:-6px;background:var(--guirnalda) 0 0/260px 74px repeat-x,linear-gradient(#0000 70%,#0005)}
+.balda::after,.shelf::after{content:"";display:block;height:24px;margin-inline:-6px;border-top:5px solid hsl(var(--h) var(--s) 33%);border-bottom:3px solid hsl(var(--h) var(--s) 9%);border-radius:2px;background:hsl(var(--h) var(--s) 20%) var(--canto) 0 50%/57px 16px repeat-x;box-shadow:0 10px 16px #0007}
 .fila{display:flex;align-items:flex-end;gap:3px;min-height:176px}.all .fila{gap:8px}.solo .fila{min-height:128px;gap:16px;justify-content:flex-end}
 .deco{flex:none;margin-left:auto;filter:drop-shadow(0 3px 4px #0007)}.deco:first-child:not(:last-child){margin:0 6px 0 0}.solo .deco{margin-left:0}
 .face,.lomo{position:relative;flex:none;padding:0;border:0;min-height:0;box-shadow:3px 0 6px #0007,0 2px 3px #0008}
@@ -145,22 +152,21 @@ nav button[aria-pressed=true]{background:var(--accent);color:var(--onaccent)}nav
 .lomo span{writing-mode:vertical-rl;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;max-height:100%}.lomo i{font-style:normal;font-weight:700;font-size:14px}
 .f0{font-family:Fraunces,Georgia,serif;font-weight:800}.f1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;font-size:18px}.f2{font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:13px}.f3{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:14px}
 .lomo.especial{border-block:5px solid var(--gold)}
-.face em,.lomo em{position:absolute;z-index:1;right:-3px;top:-5px;width:24px;height:24px;border-radius:50%;background:var(--accent);border:2px solid #16301f}.face em::before,.lomo em::before{content:"✓";font:700 15px/20px system-ui;color:#2a2205;display:block;text-align:center}
+.face em,.lomo em{position:absolute;z-index:1;right:-3px;top:-5px;width:24px;height:24px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}.face em::before,.lomo em::before{content:"✓";font:700 15px/20px system-ui;color:#2a2205;display:block;text-align:center}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){.face,.lomo{transition:transform .15s}.face:hover,.lomo:hover{transform:translateY(-7px)}}
-.shelf,header .shelf{border:0;min-height:200px;flex-wrap:nowrap;padding-top:14px;position:relative;border-bottom:18px solid #22442e;box-shadow:inset 0 -5px 0 #3f6b4d,0 8px 14px #0005}.shelf::after{display:none}
-.saga{background:#0d201599;border:1px solid #ffffff1f;border-radius:20px;padding:16px;margin-top:16px}
+.shelf,header .shelf{border:0;min-height:200px;flex-wrap:nowrap;padding-top:14px;position:relative;border-bottom:18px solid hsl(var(--h) var(--s) 20%);box-shadow:inset 0 -5px 0 hsl(var(--h) var(--s) 33%),0 8px 14px #0005}.shelf::after{display:none}
+.saga{background:hsl(var(--h) var(--s) 9%/.6);border:1px solid #ffffff1f;border-radius:20px;padding:16px;margin-top:16px}
 .row{border-color:#ffffff24}.feast,.box,#note{background:#ffffff1a;border:1px solid #ffffff24;border-radius:18px}
-dialog{background:#1c3b28;border:1px solid #ffffff38;border-radius:26px}dialog::backdrop{background:#06120bb0;-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+dialog{background:hsl(var(--h) var(--s) 17%);border:1px solid #ffffff38;border-radius:26px}dialog::backdrop{background:hsl(var(--h) var(--s) 5%/.7);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
 .opts span{border-radius:20px}.opts input:checked+span,.seg [aria-pressed=true],.chips [aria-pressed=true]{background:var(--accent);color:var(--onaccent)}
 .seg button:first-child{border-radius:20px 0 0 20px}.seg button:last-child{border-radius:0 20px 20px 0}.hit{border-radius:14px}
 #d-one .row{border:0;padding:0;align-items:start}#d-one .cov{width:112px;height:168px;font-size:17px}#d-one .row{display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px}#d-one .acts{grid-column:1/-1;justify-content:flex-start}
 #toast{bottom:92px;z-index:6;border-radius:26px;background:#e9efe4;color:#14271b}#toast button{background:var(--accent);color:var(--onaccent);min-height:36px}
-.xmas::before{pointer-events:none}
-.xmas::before{content:"";position:fixed;z-index:4;inset:-400px 0 0;background:url(deco/copo.svg) 12% 0/26px 400px no-repeat,url(deco/copo.svg) 71% 130px/18px 400px no-repeat,url(deco/copo.svg) 42% 300px/22px 400px no-repeat,url(deco/copo.svg) 90% 520px/24px 400px no-repeat,url(deco/copo.svg) 24% 640px/16px 400px no-repeat;opacity:.75}
-@media(prefers-reduced-motion:no-preference){.xmas::before{animation:nieve 26s linear infinite}}
+body::before{content:"";pointer-events:none;position:fixed;z-index:0;inset:-400px 0 0;background:var(--cae) 12% 0/26px 400px no-repeat,var(--cae) 71% 130px/18px 400px no-repeat,var(--cae) 42% 300px/22px 400px no-repeat,var(--cae) 90% 520px/24px 400px no-repeat,var(--cae) 24% 640px/16px 400px no-repeat;opacity:.75}
+@media(prefers-reduced-motion:no-preference){body::before{animation:nieve 26s linear infinite}}
 @keyframes nieve{from{transform:translateY(-300px)}to{transform:translateY(100vh)}}
-header,main{position:relative;z-index:1}header{z-index:2}.xmas::before{z-index:0}
-.saga .shelf{background:url(deco/guirnalda-hiedra.svg) 0 0/260px 74px repeat-x;padding-top:44px;gap:6px;margin-inline:-8px;border-radius:0}.xmas .saga .shelf{background-image:url(deco/guirnalda-navidad.svg)}
-.tomo{width:88px;height:132px}.tomo i{position:absolute;left:5px;bottom:5px;min-width:24px;padding:2px 6px;border-radius:12px;background:#0d2015e6;color:#fff;font:700 14px/20px "Alegreya Sans",sans-serif;text-align:center}
+header,main{position:relative;z-index:1}header{z-index:2}
+.saga .shelf{background:var(--guirnalda) 0 0/260px 74px repeat-x;padding-top:44px;gap:6px;margin-inline:-8px;border-radius:0}
+.tomo{width:88px;height:132px}.tomo i{position:absolute;left:5px;bottom:5px;min-width:24px;padding:2px 6px;border-radius:12px;background:hsl(var(--h) var(--s) 9%/.9);color:#fff;font:700 14px/20px "Alegreya Sans",sans-serif;text-align:center}
 .tomo.none .cov{filter:grayscale(1) brightness(.5)}.tomo.none{outline:2px dashed #ffffff80;outline-offset:-2px}.tomo.want{outline:3px solid var(--accent);outline-offset:-1px}.tomo.want i{background:var(--accent);color:var(--onaccent)}
 .spine.none{border-color:#ffffff66;color:#e6dfc6}
