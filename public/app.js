@@ -14,7 +14,7 @@ const groupOf=b=>sagaOf(b)?'s:'+b.sagaId:'b:'+b.id;
 const colOf=b=>{const s=sagaOf(b);return paint.get(b.id||s?groupOf(b):'')||col(s?s.name:(b.title||'')+(b.author||''))};
 // Los colores se alternan en la estantería. Cada saga tiene uno solo, el mismo en todas las pestañas,
 // y nunca el de los libros que tiene al lado.
-let paint=new Map();
+let paint=new Map(),filters=false,view='mix';
 function repaint(){const lists=[...['have','want'].map(t=>sorted(books.filter(b=>b.status===t),t).map(groupOf)),[...sagas].sort((a,b)=>by(a.name,b.name)).map(s=>'s:'+s.id)],near=new Map();
   for(const l of lists)l.forEach((g,i)=>{const n=near.get(g)||new Set();near.set(g,n);for(const x of[l[i-1],l[i+1]])if(x&&x!==g)n.add(x)});
   paint=new Map();let last=-1;
@@ -53,6 +53,8 @@ const countdown=f=>{const n=until(f.next),k=freeBy(f.next).length;return `<p><b>
 function spine(b,vol,sid){const k=b?`data-b="${esc(b.id)}"`:`data-slot="${esc(sid)}|${vol}"`,s=st(b);
   const t=b&&b.title?b.title:s==='none'?'Falta':b&&sagaOf(b)?sagaOf(b).name:'';
   const state={have:'lo tengo',want:'lo quiero',none:'me falta'}[s];
+  const pic=b&&okCover(b.cover);
+  if(pic)return `<button class="face tomo ${s} ${esc(b.edition)}" ${k} style="${css(b)}" title="${esc(nameOf(b)+', '+state)}" aria-label="${esc(nameOf(b)+', '+state)}"><img class="cov" loading="lazy" referrerpolicy="no-referrer" src="${esc(imgSrc(pic))}" alt="${esc(nameOf(b))}" style="${css(b)}"><i>${esc(num(vol))}</i></button>`;
   return `<button class="spine ${s==='have'?'':s} ${b?esc(b.edition):''}" ${k} style="${b?css(b):''}" title="${esc((b?nameOf(b):'Tomo '+num(vol))+', '+state)}" aria-label="${esc((b?nameOf(b):'Tomo '+num(vol))+', '+state)}"><span>${esc(t)}</span>${vol!=null?`<i>${esc(num(vol))}</i>`:''}</button>`}
 
 function sorted(list,t){const o=$(t==='want'?'sort-w':'sort').value,key=b=>{const s=sagaOf(b);return s?s.name+' '+String(b.vol??0).padStart(6,'0'):b.title||''};
@@ -64,31 +66,56 @@ function sagaRows(){const q=fold($('q').value),f=$('f-saga').value;
   .filter(x=>(!f||(f==='full')===x.full)&&(!q||fold(x.s.name+' '+x.s.author+' '+x.v.map(y=>y[1]?.title||'').join(' ')).includes(q))).sort((a,b)=>by(a.s.name,b.s.name))}
 const meta=b=>{const s=sagaOf(b);return [b.author,s?`Saga ${s.name}, tomo ${num(b.vol)}`:'Autoconclusivo',ED[b.edition],b.publisher].filter(Boolean).join(' · ')};
 
-function render(){repaint();
+function render(){repaint();document.body.classList.toggle('xmas',xmas());
   for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
   for(const k of['have','want'])$('n-'+k).textContent=ready?books.filter(b=>b.status===k).length:'';
   $('n-sagas').textContent=ready?sagas.length:'';$('n-gifts').textContent=ready?claims.length:'';
   const near=soon();$('n-soon').textContent=ready?near.length:'';$('t-soon').hidden=ro&&!near.length;if(ro&&tab==='soon'&&!near.length)tab='want';
-  const sg=tab==='sagas';$('tools').hidden=tab==='gifts'||tab==='soon';$('lucky').hidden=tab!==(ro?'want':'have');
+  const sg=tab==='sagas';const plain=tab==='have'||tab==='want',filtered=['q','f-ed','f-type','f-saga','f-read'].some(i=>$(i).value);
+  $('bar').hidden=!ready||!(plain||sg);$('tools').hidden=$('bar').hidden||!(filters||filtered);$('b-filter').setAttribute('aria-expanded',!$('tools').hidden);$('views').hidden=!plain;$('lucky').hidden=tab!==(ro?'want':'have');
+  for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
+  const got=books.filter(b=>b.status==='have');$('sub').textContent=ready?`${got.length} ${got.length===1?'libro':'libros'}${!ro&&got.length?` · ${Math.round(got.filter(b=>b.read==='read').length/got.length*100)}% leído`:''}`:'';
   $('f-ed').hidden=$('f-type').hidden=sg;$('sort').hidden=$('f-read').hidden=tab!=='have';$('sort-w').hidden=tab!=='want';$('backup').hidden=!ready;$('f-saga').hidden=$('newsaga').hidden=!sg;
   $('sagalist').innerHTML=sagas.map(s=>`<option value="${esc(s.name)}">`).join('');
   $('authors').innerHTML=[...new Set([...books,...sagas].map(b=>b.author).filter(Boolean))].map(a=>`<option value="${esc(a)}">`).join('');
-  const top=$('top'),x=top.querySelector('.shelf')?.scrollLeft||0;
-  if(tab==='gifts')top.innerHTML='<p class="key">Lo que ya tiene quien lo regale. Esta lista no aparece en el enlace de la persona que recibe los regalos.</p>';else if(tab==='soon')top.innerHTML='<p class="key">Libros que todavía no han salido, por fecha.</p>';else if(sg){top.innerHTML='<p class="key">Los huecos con línea discontinua son los tomos que faltan. '+(ro?'':'Toca un lomo para editarlo.')+'</p>'}
-  else{const r=rows();top.innerHTML=`<div class="shelf">${r.slice(0,120).map(b=>spine(b,sagaOf(b)?b.vol:null)).join('')||(ready?Array.from({length:7},()=>'<div class="spine none" aria-hidden="true"></div>').join(''):'')}</div><p class="key">${r.length>120?'La estantería muestra los primeros 120. ':''}Los lomos altos son ediciones especiales y los bajos, de bolsillo.</p>`;top.querySelector('.shelf').scrollLeft=x}
+  const top=$('top');
+  if(tab==='gifts')top.innerHTML='<p class="key">Lo que ya tiene quien lo regale. Esta lista no aparece en el enlace de la persona que recibe los regalos.</p>';else if(tab==='soon')top.innerHTML='<p class="key">Libros que todavía no han salido, por fecha.</p>';else if(sg){top.innerHTML='<p class="key">Los tomos apagados son los que faltan. '+(ro?'':'Toca un tomo para editarlo.')+'</p>'}
+  else top.innerHTML='';
   if(!ready){$('list').innerHTML='';return}
   const sc=[...document.querySelectorAll('.saga')].map(n=>[n.dataset.id,n.querySelector('.shelf')?.scrollLeft||0]);
   const act=document.activeElement?.dataset?.k;
-  $('list').innerHTML=sg?sagaView():tab==='gifts'?giftView():tab==='soon'?soonView():(ro&&tab==='want'?nextFeast():'')+bookView();
+  $('list').innerHTML=sg?sagaView():tab==='gifts'?giftView():tab==='soon'?soonView():(ro&&tab==='want'?nextFeast():'')+(view==='list'?bookView():caseView());
   for(const[i,l]of sc){const n=[...document.querySelectorAll('.saga')].find(n=>n.dataset.id===i)?.querySelector('.shelf');if(n)n.scrollLeft=l}
   if(act)[...document.querySelectorAll('[data-k]')].find(n=>n.dataset.k===act)?.focus({preventScroll:true});
 }
 const mine=b=>[[READ[b.read],b.rating?`nota ${b.rating} de 5`:''].filter(Boolean).join(', ').replace(/^n/,'N'),b.review?`«${b.review}»`:''].filter(Boolean).map(t=>`<small>${esc(t)}</small>`).join('')+(b.loan?`<small class="love">Prestado a ${esc(b.loan.who)}${b.loan.since?` desde el ${esc(nice(b.loan.since))}`:''}</small>`:'');
+// Librería: los libros de pie en baldas, con las portadas de frente. En «Estantería», de cada saga se ve
+// la portada del primer tomo y los demás enseñan el lomo; en «Portadas», todos de frente.
+const DECO=[['vela',62],['farol',84],['planta',80],['huevo',72],['taza',96],['bola',80]];
+const xmas=(d=new Date())=>d.getMonth()===11||(d.getMonth()===0&&d.getDate()<=6);
+const hash=k=>[...String(k)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+const deco=i=>{const[n,w]=DECO[i%DECO.length];return `<img class="deco" src="deco/${n}.svg" width="${w}" alt="">`};
+const balda=(x,cls='')=>`<div class="balda ${cls}"><div class="fila">${x}</div></div>`;
+function standing(b,face,fw){const c=ro&&claimOf(itemKey(b)),h=hash(groupOf(b)),t=nameOf(b),label=esc([t,b.author,c?`lo regala ${c.who}`:''].filter(Boolean).join(', ')),tie=c?'<em aria-hidden="true"></em>':'';
+  if(face){const w=b.edition==='bolsillo'?Math.round(fw*.88):fw;return{w,html:`<button class="face ${esc(b.edition)}" data-one="${esc(b.id)}" style="${css(b)};width:${w}px;height:${Math.round(w*1.5)}px" aria-label="${label}" title="${esc(t)}">${okCover(b.cover)?`<img class="cov" loading="lazy" referrerpolicy="no-referrer" src="${esc(imgSrc(b.cover))}" alt="${esc(t)}" style="${css(b)}">`:`<span class="cov">${esc(t)}<small>${esc(b.author)}</small></span>`}${tie}</button>`}}
+  const w=(b.edition==='especial'?42:b.edition==='bolsillo'?29:33)+h%6,tall=(b.edition==='especial'?172:b.edition==='bolsillo'?122:146)+h%5*4;
+  return{w,html:`<button class="lomo f${h%4} ${esc(b.edition)}" data-one="${esc(b.id)}" style="${css(b)};width:${w}px;height:${tall}px" aria-label="${label}" title="${esc(t)}"><span>${esc(b.title||sagaOf(b)?.name||t)}</span>${sagaOf(b)?`<i>${esc(num(b.vol))}</i>`:''}${tie}</button>`}}
+function caseView(){const r=rows();if(!r.length)return bookView()+balda(deco(0),'solo')+balda(deco(2)+deco(4),'solo');
+  const W=$('list').clientWidth-12,all=view==='covers',per=Math.max(3,Math.floor(W/128)),fw=all?Math.floor((W-(per-1)*8)/per):Math.min(112,Math.floor(W/3.3)),gap=all?8:3,rows_=[];
+  let line=[],used=0,n=0,prev=null;const room=()=>W-(rows_.length%(all?3:2)===(all?1:0)?DECO[n%DECO.length][1]+10:0);
+  const end=last=>{const free=W-used,d=DECO[n%DECO.length];let x=line.join('');if(free>=d[1]+6&&(last||room()<W)){x=rows_.length%4===2?deco(n)+x:x+deco(n);n++}rows_.push(balda(x));line=[];used=0};
+  for(const b of r.slice(0,shown)){const g=groupOf(b),it=standing(b,all||(!!okCover(b.cover)&&g!==prev),fw);prev=g;
+    if(line.length&&used+it.w>room())end();line.push(it.html);used+=it.w+gap}
+  end(true);while(rows_.length<3)rows_.push(balda(deco(n++),'solo'));
+  return `<div class="case ${all?'all':''}">${rows_.join('')}</div>${r.length>shown?`<p style="padding-top:16px"><button data-more>Ver más (${r.length-shown})</button></p>`:''}`}
+let caseW=0;addEventListener('resize',()=>{if(ready&&innerWidth!==caseW&&!document.querySelector('dialog[open]')){caseW=innerWidth;render()}});
+function openOne(b){$('o-body').innerHTML=card(b);$('d-one').showModal()}
 function bookView(){const r=rows();
   if(!r.length)return books.some(b=>b.status===tab)?'<div class="empty"><h2>Nada coincide</h2><p>Prueba con otra búsqueda o quita los filtros.</p><button data-clear>Quitar filtros</button></div>'
    :tab==='have'?'<div class="empty"><h2>La estantería está vacía</h2><p class="own">Añade tu primer libro, o crea una saga y marca de una vez los tomos que tienes.</p><div class="foot"><button class="main own" data-new>Añadir libro</button><button data-news class="own">Nueva saga</button></div></div>'
    :'<div class="empty"><h2>Aún no hay ningún libro en la lista de deseos</h2><p class="own">Apunta aquí los que te gustaría comprar. Cuando los tengas, pasan a tu estantería con un toque.</p><button class="main own" data-new>Añadir un libro que quiero</button></div>';
-  return `<ul>${r.slice(0,shown).map(b=>`<li class="row">${cover(b)}<div class="info"><strong>${esc(nameOf(b))}</strong><small>${esc(meta(b))}</small>${tab==='want'&&PRIO[b.prio]?`<small class="${b.prio===3?'love':''}">${PRIO[b.prio][ro?1:0]}</small>`:''}${tab==='have'?mine(b):''}${waits(b)?`<small class="love">Sale el ${esc(nice(b.release))}</small>`:''}${b.notes?`<small>${esc(b.notes)}</small>`:''}${b.description?`<details class="syn"><summary>Sinopsis</summary><p>${esc(b.description)}</p></details>`:''}${tab==='want'?shops(b,nameOf(b)):''}</div><div class="acts">${tab==='have'&&b.loan?`<button class="own" data-back="${esc(b.id)}" aria-label="${esc(nameOf(b))}: ya me lo han devuelto">Ya me lo han devuelto</button>`:''}${tab==='want'?giftBtn(itemKey(b),nameOf(b)):''}${tab==='want'?`<button class="own" data-got="${esc(b.id)}">Ya lo tengo</button>`:''}<button class="own" data-b="${esc(b.id)}" aria-label="Editar ${esc(nameOf(b))}">Editar</button></div></li>`).join('')}</ul>${r.length>shown?`<p style="padding-top:16px"><button data-more>Ver más (${r.length-shown})</button></p>`:''}`}
+  return `<ul>${r.slice(0,shown).map(card).join('')}</ul>${r.length>shown?`<p style="padding-top:16px"><button data-more>Ver más (${r.length-shown})</button></p>`:''}`}
+const card=b=>{const tab=b.status;return `<li class="row">${cover(b)}<div class="info"><strong>${esc(nameOf(b))}</strong><small>${esc(meta(b))}</small>${tab==='want'&&PRIO[b.prio]?`<small class="${b.prio===3?'love':''}">${PRIO[b.prio][ro?1:0]}</small>`:''}${tab==='have'?mine(b):''}${waits(b)?`<small class="love">Sale el ${esc(nice(b.release))}</small>`:''}${b.notes?`<small>${esc(b.notes)}</small>`:''}${b.description?`<details class="syn"><summary>Sinopsis</summary><p>${esc(b.description)}</p></details>`:''}${tab==='want'?shops(b,nameOf(b)):''}</div><div class="acts">${tab==='have'&&b.loan?`<button class="own" data-back="${esc(b.id)}" aria-label="${esc(nameOf(b))}: ya me lo han devuelto">Ya me lo han devuelto</button>`:''}${tab==='want'?giftBtn(itemKey(b),nameOf(b)):''}${tab==='want'?`<button class="own" data-got="${esc(b.id)}">Ya lo tengo</button>`:''}<button class="own" data-b="${esc(b.id)}" aria-label="Editar ${esc(nameOf(b))}">Editar</button></div></li>`};
 const nextFeast=()=>{const f=feasts().find(f=>until(f.next)>=0);return f&&books.some(b=>b.status==='want')?`<div class="feast">${countdown(f)}</div>`:''};
 const feastList=()=>`<section class="feasts"><h2>Fechas especiales</h2>${feasts().map(f=>`<div class="feast">${countdown(f)}${f.id?`<button data-date="${esc(f.id)}" aria-label="Cambiar ${esc(f.name)}">Cambiar</button>`:''}</div>`).join('')}<button data-date="">Añadir una fecha</button></section>`;
 function soonView(){const r=soon(),add='<button class="main own" data-newsoon>Añadir próximo lanzamiento</button>';
@@ -241,7 +268,11 @@ function pickTap(d,sid){const s=sagas.find(x=>x.id===sid);if(!s||!can())return;c
   else{const next=all.filter(([v])=>set.has(v)).map(([v,b])=>[v,st(b)==='have'?'none':'have']);return next.length&&markAll(sid,next,'Guardado.')}
   render()}
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-  if(d.tab){moved=true;tab=d.tab;shown=200;render()}
+  if(t.closest('#d-one'))$('d-one').close();
+  if(d.one){const b=books.find(x=>x.id===d.one);if(b)openOne(b)}
+  else if(d.view){view=d.view;store('view',view);render()}
+  else if(t.id==='b-filter'){const was=!$('tools').hidden;filters=!was;if(was)for(const i of['q','f-ed','f-type','f-saga','f-read'])$(i).value='';render();if(filters)$('q').focus()}
+  else if(d.tab){moved=true;scrollTo(0,0);tab=d.tab;shown=200;render()}
   else if(d.k){const[a,v,s]=d.k.split('|');mark(a,[[+v,s]])}
   else if(d.pick!=null||d.pall!=null||d.psave!=null||d.bulk!=null)pickTap(d,t.closest('.saga').dataset.id)
   else if(d.b){const b=books.find(x=>x.id===d.b);if(b&&ro)toast([nameOf(b),b.author].filter(Boolean).join(', '));else if(b&&can())openBook(b)}
@@ -366,7 +397,7 @@ function enter(){const pass=store('admin');$('mine').hidden=!pass;
   const link=m[1]+(m[2]?'.'+m[2]:'');lib=m[1];key=m[2]||pass;store('last',link);if(!location.hash)history.replaceState(null,'','#'+link);
   // En el móvil de quien administra, un enlace abierto queda guardado en «Mis bibliotecas».
   if(pass&&m[2])fetch(`/api/admin/libraries/${lib}/links`,{method:'POST',headers:{authorization:'Bearer '+pass,'content-type':'application/json'},body:JSON.stringify({key})}).catch(()=>{});
-  ready=false;books=[];sagas=[];claims=[];dates=[];render();load()}
+  view=['mix','covers','list'].find(v=>v===store('view'))||'mix';ready=false;books=[];sagas=[];claims=[];dates=[];render();load()}
 // Si una portada no carga, se ve la tapa de color en su lugar.
 document.addEventListener('error',e=>{const i=e.target;if(i.tagName!=='IMG'||!i.classList.contains('cov'))return;const s=document.createElement('span');s.className='cov';s.style.cssText=i.style.cssText||'--c:#12525e;--t:#fff';s.textContent=i.alt.replace(/^Portada( de )?/,'');i.replaceWith(s)},true);
 addEventListener('hashchange',enter);

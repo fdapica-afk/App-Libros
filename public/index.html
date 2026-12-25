@@ -3,20 +3,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mi biblioteca</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#12525e">
+<meta name="theme-color" content="#16301f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblioteca">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&amp;family=Cormorant+Garamond:ital,wght@0,700;1,600&amp;family=Fraunces:opsz,wght@9..144,600;9..144,800&amp;display=swap">
 <link rel="stylesheet" href="style.css">
 </head><body>
 <header><div class="wrap">
-<div class="top"><h1 id="name">Biblioteca</h1><div class="foot"><a class="btn" id="mine" href="admin.html" hidden>Mis bibliotecas</a><button class="main own" id="add">Añadir libro</button></div></div>
+<div class="top"><div><h1 id="name">Biblioteca</h1><p id="sub"></p></div><div class="foot"><a class="btn" id="mine" href="admin.html" hidden>Mis bibliotecas</a><button class="main own" id="add">Añadir libro</button></div></div>
 <nav aria-label="Secciones"><button data-tab="have">Tengo<b id="n-have"></b></button><button data-tab="want">Quiero<b id="n-want"></b></button><button data-tab="sagas">Sagas<b id="n-sagas"></b></button><button data-tab="soon" id="t-soon">Próximos<b id="n-soon"></b></button><button data-tab="gifts" class="gift">Regalos<b id="n-gifts"></b></button></nav>
 <div id="top"></div></div></header>
 <main class="wrap">
 <p id="note" role="status">Cargando tus libros…</p>
+<div class="bar" id="bar"><button id="b-filter" aria-expanded="false" aria-controls="tools">Buscar y ordenar</button><button id="lucky">Sorpréndeme</button><div class="views" id="views" role="group" aria-label="Cómo se ven los libros"><button data-view="mix">Estantería</button><button data-view="covers">Portadas</button><button data-view="list">Lista</button></div></div>
 <div class="tools" id="tools">
 <input id="q" type="search" placeholder="Buscar título, autor o saga" aria-label="Buscar">
 <select id="f-ed" aria-label="Edición"><option value="">Todas las ediciones</option><option value="normal">Normal</option><option value="especial">Edición especial</option><option value="bolsillo">Bolsillo</option></select>
@@ -26,7 +27,6 @@
 <select id="sort-w" aria-label="Orden de los deseos"><option value="prio">Más deseados primero</option><option value="title">Por título</option><option value="author">Por autor</option><option value="new">Más recientes</option></select>
 <select id="sort" aria-label="Orden"><option value="title">Por título</option><option value="author">Por autor</option><option value="new">Más recientes</option></select>
 <button id="newsaga" class="own">Nueva saga</button>
-<button id="lucky">Sorpréndeme</button>
 </div>
 <div id="list"></div>
 <section id="backup" class="own" hidden><h2>Copia de seguridad</h2><p>Guarda de vez en cuando una copia en tu móvil o en la nube.</p><div class="foot"><button id="k-save">Descargar copia</button><button id="k-csv">Descargar lista para Excel</button><label class="file">Restaurar una copia<input type="file" id="k-file" accept=".json,application/json"></label></div></section>
@@ -94,6 +94,7 @@
 <p class="err" id="t-err" role="alert" hidden></p>
 <div class="foot"><button class="main">Guardar</button><button type="button" class="del" id="t-del">Eliminar</button><button type="button" data-close>Cancelar</button></div>
 </form></dialog>
+<dialog id="d-one" aria-label="Ficha del libro"><div class="luck"><ul id="o-body"></ul><div class="foot"><button data-close>Cerrar</button></div></div></dialog>
 <dialog id="d-luck" aria-labelledby="l-h"><div class="luck"><h2 id="l-h"></h2><div id="l-body" aria-live="polite"></div><div class="foot" id="l-acts"></div></div></dialog>
 <div id="toast" role="status" hidden><span></span><button id="undo">Deshacer</button></div>
 
