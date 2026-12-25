@@ -1,6 +1,7 @@
 // Sagas con su nombre y sus tomos en español. Open Library suele tenerlas solo en inglés, o no tenerlas.
 import wikidata from './catalogo.json' with { type: 'json' };
 import extras from './extras.json' with { type: 'json' };
+import fixes from './ajustes.json' with { type: 'json' };
 
 export const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 // «The Bridgertons Series» y «Bridgerton» son la misma saga.
@@ -20,8 +21,15 @@ const all = () => {
     key, name, alt: alt || '', author, vols, names: [...new Set([norm(name), norm(alt)])].filter(Boolean),
     titles: `|${vols.map(([, es, en]) => `${norm(es)}|${norm(en)}`).join('|')}|`,
   });
+  const fixed = (s) => {
+    const f = fixes[s[0]];
+    if (!f) return read(s);
+    const off = [...(f.quitar || []), ...(f.poner || []).map((v) => v[0])];
+    const vols = [...s[4].filter((v) => !off.includes(v[0])), ...(f.poner || [])].sort((a, b) => a[0] - b[0]);
+    return { ...read([s[0], f.nombre || s[1], s[2], s[3], vols]), skip: f.quitar || [] };
+  };
   const mine = extras.map(read);
-  list = [...mine, ...wikidata.map(read).filter((s) => !mine.some((m) => sameAuthor(m.author, s.author) && (sameName(m.alt || m.name, s.alt) || sameName(m.name, s.name))))];
+  list = [...mine, ...wikidata.map(fixed).filter((s) => !mine.some((m) => sameAuthor(m.author, s.author) && (sameName(m.alt || m.name, s.alt) || sameName(m.name, s.name))))];
   return list;
 };
 

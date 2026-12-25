@@ -1,0 +1,22 @@
+{
+"Q8337":{"quitar":[0.5]},
+"Q45875":{"quitar":[6,7]},
+"Q3008321":{"quitar":[7]},
+"Q847022":{"poner":[[6,"La chica que vivió dos veces","The Girl Who Lived Twice"],[7,"Las garras del águila","The Girl in the Eagle's Talons"],[8,"Los colmillos del lince","The Girl with Ice in Her Veins"]],"quitar":[9]},
+"Q213167":{"poner":[[6,"Percy Jackson y el cáliz de los dioses","The Chalice of the Gods"],[7,"La diosa de tres cabezas","Wrath of the Triple Goddess"]]},
+"Q18417290":{"poner":[[7,"La tumba veloz","The Running Grave"]]},
+"Q1164801":{"poner":[[1,"Marcada","Marked"],[2,"Traicionada","Betrayed"],[3,"Elegida","Chosen"],[4,"Indómita","Untamed"],[5,"Atrapada","Hunted"],[6,"Tentada","Tempted"],[7,"Abrasada","Burned"],[8,"Renacida","Awakened"],[9,"Predestinada","Destined"],[10,"Oculta","Hidden"],[11,"Expuesta","Revealed"],[12,"","Redeemed"]],"quitar":[13]},
+"Q11835640":{"poner":[[7,"La dama del lago","The Lady of the Lake"]]},
+"Q24806705":{"nombre":"La Selección","poner":[[2,"La élite","The Elite"],[2.5,"El príncipe y el guardián","The Prince and the Guard"],[2.6,"La reina y la favorita","The Queen and the Favorite"],[3,"La elegida","The One"],[4,"La heredera","The Heir"],[5,"La corona","The Crown"]]},
+"Q3212662":{"poner":[[1,"Hush, Hush",""],[2,"Crescendo",""],[3,"Silencio","Silence"],[4,"Finale",""]]},
+"Q48995944":{"poner":[[1,"La profecía","The Dragonet Prophecy"],[2,"La princesa desaparecida","The Lost Heir"],[3,"El reino escondido","The Hidden Kingdom"],[4,"El oscuro secreto","The Dark Secret"],[5,"","The Brightest Night"]]},
+"Q7766706":{"poner":[[2.5,"Danzante del Filo","Edgedancer"],[3.5,"Esquirla del Amanecer","Dawnshard"]]},
+"Q44523":{"poner":[[3.5,"La segunda vida de Bree Tanner","The Short Second Life of Bree Tanner"]]},
+"Q464928":{"poner":[[4,"Sodoma y Gomorra","Sodom and Gomorrah"]]},
+"Q15815163":{"poner":[[1,"Wilt",""],[3,"¡Ánimo, Wilt!","Wilt on High"],[4,"Wilt no se aclara","Wilt in Nowhere"],[5,"La herencia de Wilt","The Wilt Inheritance"]]},
+"Q1198588":{"poner":[[1,"2001: Una odisea espacial","2001: A Space Odyssey"],[3,"2061: Odisea tres","2061: Odyssey Three"]]},
+"Q208971":{"poner":[[1,"1Q84. Libros 1 y 2","1Q84"],[2,"1Q84. Libro 3","1Q84 Book 3"]],"quitar":[3]},
+"Q125544717":{"poner":[[1,"La pirámide asesinada","La Pyramide assassinée"],[2,"La ley del desierto","La Loi du désert"],[3,"La justicia del visir","La Justice du vizir"]]},
+"Q100233510":{"poner":[[2,"El perfume de la dama de negro","The Perfume of the Lady in Black"]]},
+"Q16514101":{"poner":[[4,"Cuatro","Four"]]}
+}

@@ -4,6 +4,7 @@ import { byKey, inSpanish, matching, named, volumesTitled } from '../src/catalog
 import { merge } from '../src/series.js';
 import { withCatalogue } from '../src/search.js';
 import extras from '../src/extras.json' with { type: 'json' };
+import fixes from '../src/ajustes.json' with { type: 'json' };
 import wikidata from '../src/catalogo.json' with { type: 'json' };
 
 const first = (q) => matching(q)[0]?.name;
@@ -61,4 +62,16 @@ test('un tomo del catálogo sale en la búsqueda aunque el buscador externo no l
   const v = merge(byKey('empireo'), [], []);
   assert.deepEqual(v.map((x) => x.vol), [1, 2, 3, 3.5]);
   assert.match(v[3].cover, /^https:\/\/books\.google\.com\/books\//);
+});
+
+test('los ajustes añaden, corrigen y quitan tomos', () => {
+  const vols = (k) => byKey(k).vols.map((v) => v[0]);
+  assert.deepEqual(vols('Q45875'), [1, 2, 3, 4, 5]);
+  assert.deepEqual(vols('Q11835640'), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal(first('la seleccion'), 'La Selección');
+  for (const [t, saga, vol] of [['la espada de la asesina', 'Trono de cristal', 0.5], ['La cara norte del corazón', 'Trilogía del Baztán', 0], ['danzante del filo', 'El archivo de las tormentas', 2.5], ['Fearful', 'Powerless', 3.5]])
+    assert.deepEqual(volumesTitled(t).map((b) => [b.saga, b.vol])[0], [saga, vol]);
+  const winds = { key: '/w', title: 'The Winds of Winter', author_name: ['George R. R. Martin'], series_key: ['OL9L'], series_name: ['A Song of Ice and Fire'], series_position: ['6'] };
+  assert.deepEqual(merge(byKey('Q45875'), [winds], []).map((v) => v.vol), [1, 2, 3, 4, 5], 'no vuelve por Open Library');
+  for (const [k, f] of Object.entries(fixes)) assert.ok(byKey(k) && [...(f.poner || [])].every((v) => typeof v[0] === 'number' && (v[1] || v[2])), k);
 });

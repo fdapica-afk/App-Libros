@@ -50,7 +50,7 @@ export function merge(s, all, spanish) {
     const d = all.find((x) => names.includes(norm(cleanTitle(x.title))) || names.includes(norm(cleanTitle(es.get(x.key)?.title)))), e = d && es.get(d.key);
     return { vol, title: t || (at?.translated && at.title) || original, translated: !!(t || at?.translated), author: s.author, cover: olCover(e?.cover_i) || olCover(d?.cover_i) || at?.cover || own || '' };
   });
-  const extra = more.filter((m) => Number.isInteger(m.vol) && m.vol > 0 && !mine.some((v) => v.vol === m.vol || norm(v.title) === norm(m.title)));
+  const extra = more.filter((m) => Number.isInteger(m.vol) && m.vol > 0 && !s.skip?.includes(m.vol) && !mine.some((v) => v.vol === m.vol || norm(v.title) === norm(m.title)));
   return [...mine, ...extra].sort((a, b) => a.vol - b.vol);
 }
 
