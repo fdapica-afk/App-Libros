@@ -48,4 +48,6 @@ npm run dev
 npm test
 ```
 
+Al editar, la app manda solo los campos que cambian (`PATCH`), así dos móviles pueden usar la misma biblioteca a la vez.
+
 `src/index.js` es la API, `src/search.js` la búsqueda y `public/` la web, sin paso de compilación. El lector de códigos de barras es [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) 3.1.9 (MIT), copiado en `public/vendor/zxing`.

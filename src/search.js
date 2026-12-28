@@ -10,8 +10,8 @@ export const isbnOf = (q) => {
 
 // «El prisionero de Azkaban (Harry Potter 3)» → título, saga y tomo.
 export function splitSaga(title) {
-  const m = /^(.*?)\s*[([]([^()[\]]*?\p{L}[^()[\]]*?)[\s,;:#.-]*(?:n[.º°]*|vol(?:umen)?\.?|libro|tomo|book)?\s*(\d{1,3})\s*[)\]]\s*$/iu.exec(title || '');
-  return m && m[1] ? { title: m[1], saga: m[2].trim(), vol: Number(m[3]) } : { title: title || '', saga: '', vol: null };
+  const m = /^(.*?)\s*[([]([^()[\]]*?\p{L}[^()[\]]*?)[\s,;:#.-]*(?:n[.º°]*|vol(?:umen)?\.?|libro|tomo|book)?\s*(?<!\d)(\d{1,3})\s*[)\]]\s*$/iu.exec(title || '');
+  return m && m[1] && !/^(edici[oó]n|edition|ed\.?)$/i.test(m[2].trim()) ? { title: m[1], saga: m[2].trim(), vol: Number(m[3]) } : { title: title || '', saga: '', vol: null };
 }
 
 export async function get(url, headers = {}) {

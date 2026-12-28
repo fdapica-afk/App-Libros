@@ -1,6 +1,7 @@
 import { search } from './search.js';
 import { series, searchSagas } from './series.js';
 import { remoteCover } from './covers.js';
+import { sameBook } from '../public/libros.js';
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS libraries (id TEXT PRIMARY KEY, name TEXT NOT NULL, owner_hash TEXT NOT NULL, gift_hash TEXT NOT NULL, created INTEGER NOT NULL)`,
@@ -10,6 +11,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS claims (lib TEXT NOT NULL, item TEXT NOT NULL, title TEXT NOT NULL, who TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (lib, item))`,
   // Estado y nota de cada reserva. Va aparte para no tocar las reservas que ya existían.
   `CREATE TABLE IF NOT EXISTS claim_info (lib TEXT NOT NULL, item TEXT NOT NULL, state TEXT NOT NULL, note TEXT NOT NULL, PRIMARY KEY (lib, item))`,
+  // Libros reservados que se han borrado: si se vuelven a apuntar, recuperan su reserva.
+  `CREATE TABLE IF NOT EXISTS gone (lib TEXT NOT NULL, item TEXT NOT NULL, title TEXT NOT NULL, author TEXT NOT NULL, PRIMARY KEY (lib, item))`,
   `CREATE TABLE IF NOT EXISTS dates (lib TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, day TEXT NOT NULL, yearly INTEGER NOT NULL, PRIMARY KEY (lib, id))`,
   // Retos de lectura. Solo los recibe la persona dueña.
   `CREATE TABLE IF NOT EXISTS goals (lib TEXT NOT NULL, year INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (lib, year))`,
@@ -73,6 +76,18 @@ function cleanBook(given, old) {
 
 // Un tomo de saga se reserva por saga y número, para poder regalar también los que no se han apuntado.
 export const itemKey = (id, b) => (b.sagaId ? `s:${b.sagaId}:${b.vol}` : `b:${id}`);
+
+// Reserva de un libro borrado que se vuelve a apuntar con otra ficha. Las ya entregadas no cuentan.
+async function lostClaim(db, lib, id, book) {
+  const [c, b] = await db.batch([
+    db.prepare("SELECT c.item, coalesce(g.title, c.title) AS title, g.author FROM claims c LEFT JOIN gone g ON g.lib = c.lib AND g.item = c.item LEFT JOIN claim_info i ON i.lib = c.lib AND i.item = c.item WHERE c.lib = ? AND coalesce(i.state, '') <> 'given' AND (g.item IS NOT NULL OR c.item LIKE 'b:%') ORDER BY c.created").bind(lib),
+    db.prepare("SELECT id, json_extract(data, '$.sagaId') AS sagaId, json_extract(data, '$.vol') AS vol FROM books WHERE lib = ?").bind(lib),
+  ]);
+  const used = new Set(b.results.map((x) => itemKey(x.id, x)));
+  return c.results.find((x) => !used.has(x.item) && x.item !== itemKey(id, book) && sameBook(x, { title: book.title, author: book.author }))?.item;
+}
+// Pasa una reserva a otro libro, si ese no tiene ya una y el libro se ha guardado tal cual.
+const moveClaim = (db, lib, id, from, to, data) => ['claim_info', 'claims'].map((t) => db.prepare(`UPDATE OR ${t === 'claims' ? 'IGNORE' : 'REPLACE'} ${t} SET item = ?1 WHERE lib = ?2 AND item = ?3 AND NOT EXISTS (SELECT 1 FROM claims WHERE lib = ?2 AND item = ?1) AND EXISTS (SELECT 1 FROM books WHERE lib = ?2 AND id = ?4 AND data = ?5)`).bind(to, lib, from, id, data));
 
 async function role(env, req, lib) {
   const row = await env.DB.prepare('SELECT * FROM libraries WHERE id = ?').bind(lib).first();
@@ -154,7 +169,7 @@ async function admin(req, env, area, id, action) {
   }
   if (!action && m === 'DELETE') {
     if (text((await body(req)).name, 80) !== row.name) throw new Fail(400, 'El nombre no coincide.');
-    await db.batch(['books', 'sagas', 'covers', 'claims', 'claim_info', 'dates', 'goals', 'links'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ?`).bind(id))
+    await db.batch(['books', 'sagas', 'covers', 'claims', 'claim_info', 'gone', 'dates', 'goals', 'links'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ?`).bind(id))
       .concat(db.prepare('DELETE FROM libraries WHERE id = ?').bind(id)));
     return ok();
   }
@@ -220,7 +235,7 @@ async function library(req, env, lib, kind, id) {
       return ok();
     }
     if (m === 'DELETE') {
-      await db.batch(['claims', 'claim_info'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ? AND item = ?`).bind(lib, id)));
+      await db.batch(['claims', 'claim_info', 'gone'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ? AND item = ?`).bind(lib, id)));
       return ok();
     }
   }
@@ -271,23 +286,32 @@ async function library(req, env, lib, kind, id) {
   }
 
   if (!ID.test(id || '')) throw new Fail(404, 'No encontrado.');
-  if (kind === 'books' && (m === 'PUT' || m === 'DELETE')) {
-    const prev = await db.prepare('SELECT data FROM books WHERE lib = ? AND id = ?').bind(lib, id).first();
-    const old = prev && JSON.parse(prev.data);
-    if (m === 'DELETE') {
-      await db.prepare('DELETE FROM books WHERE lib = ? AND id = ?').bind(lib, id).run();
-      return ok();
-    }
-    const book = cleanBook(await body(req), old);
-    const jobs = [db.prepare('INSERT INTO books VALUES (?, ?, ?) ON CONFLICT (lib, id) DO UPDATE SET data = excluded.data').bind(lib, id, JSON.stringify(book))];
-    // Si el libro cambia de saga o de tomo, su reserva lo acompaña.
-    if (old && itemKey(id, old) !== itemKey(id, book))
-      jobs.push(db.prepare('UPDATE OR IGNORE claim_info SET item = ?1 WHERE lib = ?2 AND item = ?3 AND NOT EXISTS (SELECT 1 FROM claims WHERE lib = ?2 AND item = ?1)').bind(itemKey(id, book), lib, itemKey(id, old)),
-        db.prepare('UPDATE OR IGNORE claims SET item = ? WHERE lib = ? AND item = ?').bind(itemKey(id, book), lib, itemKey(id, old)));
-    if (old?.cover?.startsWith('/api/covers/') && old.cover !== book.cover)
-      jobs.push(db.prepare('DELETE FROM covers WHERE lib = ? AND id = ?').bind(lib, old.cover.slice(12)));
-    await db.batch(jobs);
+  if (kind === 'books' && m === 'DELETE') {
+    const prev = await db.prepare('SELECT data FROM books WHERE lib = ? AND id = ?').bind(lib, id).first(), old = prev && JSON.parse(prev.data);
+    await db.batch([
+      ...(old ? [db.prepare('INSERT OR REPLACE INTO gone SELECT lib, item, ?, ? FROM claims WHERE lib = ? AND item = ?').bind(old.title, old.author, lib, itemKey(id, old))] : []),
+      db.prepare('DELETE FROM books WHERE lib = ? AND id = ?').bind(lib, id),
+    ]);
     return ok();
+  }
+  // PUT guarda el libro entero; PATCH, solo lo que ha cambiado, para no pisar lo que se haga desde otro móvil.
+  if (kind === 'books' && (m === 'PUT' || m === 'PATCH')) {
+    const given = await body(req);
+    for (let i = 0; i < 5; i++) {
+      const prev = await db.prepare('SELECT data FROM books WHERE lib = ? AND id = ?').bind(lib, id).first(), old = prev && JSON.parse(prev.data);
+      if (m === 'PATCH' && !old) throw new Fail(404, 'Ese libro ya no está en la biblioteca.');
+      const book = cleanBook(m === 'PATCH' ? { ...old, ...given } : given, old), data = JSON.stringify(book), key = itemKey(id, book);
+      const jobs = [old ? db.prepare('UPDATE books SET data = ? WHERE lib = ? AND id = ? AND data = ?').bind(data, lib, id, prev.data) : db.prepare('INSERT OR IGNORE INTO books VALUES (?, ?, ?)').bind(lib, id, data)];
+      // Si el libro cambia de saga o de tomo, su reserva lo acompaña. Si es nuevo, recupera la que tenía antes de borrarse.
+      const from = old ? itemKey(id, old) : await lostClaim(db, lib, id, book);
+      if (from && from !== key) jobs.push(...moveClaim(db, lib, id, from, key, data));
+      jobs.push(db.prepare('DELETE FROM gone WHERE lib = ?1 AND (item = ?2 OR item NOT IN (SELECT item FROM claims WHERE lib = ?1))').bind(lib, key));
+      if (old?.cover?.startsWith('/api/covers/') && old.cover !== book.cover)
+        jobs.push(db.prepare('DELETE FROM covers WHERE lib = ?1 AND id = ?2 AND EXISTS (SELECT 1 FROM books WHERE lib = ?1 AND id = ?3 AND data = ?4)').bind(lib, old.cover.slice(12), id, data));
+      // Si alguien lo ha cambiado entre la lectura y la escritura, se repite con lo último.
+      if ((await db.batch(jobs))[0].meta.changes) return json({ ok: true, book });
+    }
+    throw new Fail(409, 'Otra persona lo está cambiando. Inténtalo de nuevo.');
   }
   if (kind === 'sagas') {
     if (m === 'PUT') {
@@ -296,6 +320,18 @@ async function library(req, env, lib, kind, id) {
       if (d.total != null && !Number.isInteger(total)) throw new Fail(400, 'Total de tomos no válido.');
       await db.prepare('INSERT INTO sagas VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (lib, id) DO UPDATE SET name = excluded.name, author = excluded.author, total = excluded.total')
         .bind(lib, id, name, text(d.author, 300), total, number(d.created, 0, 1e14) ?? Date.now()).run();
+      return ok();
+    }
+    // Solo lo que ha cambiado, igual que en los libros.
+    if (m === 'PATCH') {
+      const old = await db.prepare('SELECT name, author, total FROM sagas WHERE lib = ? AND id = ?').bind(lib, id).first(), d = await body(req), set = {};
+      if (!old) throw new Fail(404, 'Esa saga ya no está en la biblioteca.');
+      if ('name' in d && !(set.name = text(d.name, 200))) throw new Fail(400, 'Escribe el nombre de la saga.');
+      if ('author' in d) set.author = text(d.author, 300);
+      if ('total' in d) set.total = d.total == null ? null : number(d.total, 1, 300);
+      if (d.total != null && !Number.isInteger(set.total)) throw new Fail(400, 'Total de tomos no válido.');
+      const keys = Object.keys(set);
+      if (keys.length) await db.prepare(`UPDATE sagas SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE lib = ? AND id = ?`).bind(...keys.map((k) => set[k]), lib, id).run();
       return ok();
     }
     if (m === 'DELETE') {

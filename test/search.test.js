@@ -12,7 +12,7 @@ test('separa saga y tomo del título', () => {
   assert.deepEqual(splitSaga('El prisionero de Azkaban (Harry Potter 3)'), { title: 'El prisionero de Azkaban', saga: 'Harry Potter', vol: 3 });
   assert.deepEqual(splitSaga('El imperio final (Nacidos de la bruma, nº 1)'), { title: 'El imperio final', saga: 'Nacidos de la bruma', vol: 1 });
   assert.deepEqual(splitSaga('El imperio final (Nacidos de la bruma [Mistborn] 1)').vol, null);
-  for (const t of ['Circe', '1984', 'Obras (1999)', 'Emma (Edición ilustrada)']) assert.equal(splitSaga(t).title, t);
+  for (const t of ['Circe', '1984', 'Obras (1999)', 'Emma (Edición ilustrada)', 'Don Quijote (Edición 2015)', 'Circe [Spanish 2019]']) assert.equal(splitSaga(t).title, t);
 });
 test('lee una respuesta de Google Books', () => {
   const [b] = fromGoogle({ items: [{ volumeInfo: { title: 'Circe', authors: ['Madeline Miller'], publisher: 'AdN', publishedDate: '2019-03-14', description: 'x', industryIdentifiers: [{ type: 'ISBN_10', identifier: '1' }, { type: 'ISBN_13', identifier: '9780000000002' }], imageLinks: { thumbnail: 'http://books.google.com/a?id=1&edge=curl&zoom=1' } } }, {}] });

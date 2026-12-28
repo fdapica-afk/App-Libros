@@ -34,3 +34,10 @@ test('resume el año y mide el reto', () => {
   assert.match(ritmo(2, 12, 2026, new Date(2026, 6, 3)), /por detrás/);
   assert.match(ritmo(0, 12, 2027, new Date(2026, 6, 3)), /1 de enero de 2027/);
 });
+
+test('no confunde con un tomo anunciado otro libro del mismo título', () => {
+  const s = [{ id: 'c', name: 'Belladonna', author: 'Adalyn Grace' }], p = (author, status) => propuestas(list, s, [{ title: 'Holly', author, status }], '2026-12-28').map((x) => !!x.book);
+  assert.deepEqual(p('Stephen King', 'have'), [false]);
+  assert.deepEqual(p('Adalyn Grace', 'want'), [true]);
+  assert.deepEqual(p('Adalyn Grace', 'have'), []);
+});

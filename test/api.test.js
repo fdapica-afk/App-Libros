@@ -116,7 +116,7 @@ test('lectura y préstamos no llegan al enlace de regalos, y la ilusión sí', a
 });
 
 test('pasar a «Tengo» responde igual con o sin reserva', async () => {
-  const a = await create('T'), P = (id, status) => call(`/lib/${a.id}/books/${id}`, { key: a.owner, method: 'PUT', body: book({ status }) });
+  const a = await create('T'), P = (id, status) => call(`/lib/${a.id}/books/${id}`, { key: a.owner, method: 'PUT', body: book({ status, created: 1 }) });
   await P('con', 'want'); await P('sin', 'want');
   await call(`/lib/${a.id}/claims/b:con`, { key: a.gift, method: 'PUT', body: { who: 'Tía' } });
   const x = await P('con', 'have'), y = await P('sin', 'have');
@@ -202,4 +202,42 @@ test('entregado, reto y fecha de lectura llegan solo a quien deben', async () =>
   assert.equal(await on({ read: 'read', readOn: '2026' }), '2026');
   assert.equal(await on({ read: 'read', readOn: '2026-13-01' }), null);
   assert.equal(await on({ read: '', readOn: '2026' }), null);
+});
+
+test('un deseo borrado y vuelto a apuntar recupera su reserva sin que se note', async () => {
+  const a = await create('R'), L = '/lib/' + a.id, O = (p, method, body) => call(L + p, { key: a.owner, method, body }), G = (p, method, body) => call(L + p, { key: a.gift, method, body });
+  const items = async () => (await G('')).json().claims.map((c) => [c.item, c.who, c.note]).sort();
+  await O('/books/con', 'PUT', book({ author: 'Madeline Miller' }));
+  await O('/books/sin', 'PUT', book({ title: 'Emma' }));
+  await G('/claims/b:con', 'PUT', { who: 'Tía', note: 'n', title: 'Circe' });
+  const d = [await O('/books/con', 'DELETE'), await O('/books/sin', 'DELETE')];
+  assert.equal(d[0].text, d[1].text);
+  await O('/books/otro', 'PUT', book({ author: 'Otra Persona' }));
+  assert.deepEqual(await items(), [['b:con', 'Tía', 'n']], 'otro libro con el mismo título no se la queda');
+  const p = [await O('/books/con2', 'PUT', book({ created: 1 })), await O('/books/sin2', 'PUT', book({ title: 'Emma', created: 1 }))];
+  assert.deepEqual(await items(), [['b:con2', 'Tía', 'n']]);
+  assert.equal(p[0].text.replace('Circe', 'Emma'), p[1].text);
+  await O('/books/con3', 'PUT', book());
+  assert.deepEqual(await items(), [['b:con2', 'Tía', 'n']], 'una segunda copia no se la quita');
+  // Las entregadas no pasan a un libro nuevo.
+  await G('/claims/b:con2', 'PATCH', { who: 'Tía', state: 'given' });
+  await O('/books/con2', 'DELETE');
+  await O('/books/con4', 'PUT', book());
+  assert.equal((await items())[0][0], 'b:con2');
+});
+
+test('dos móviles a la vez no se pisan', async () => {
+  const a = await create('2'), L = '/lib/' + a.id, O = (p, method, body) => call(L + p, { key: a.owner, method, body });
+  await O('/books/x', 'PUT', book({ status: 'have' }));
+  const rs = await Promise.all([{ notes: 'firmado' }, { loan: { who: 'Luis', since: null } }, { rating: 4 }].map((b) => O('/books/x', 'PATCH', b)));
+  assert.deepEqual(rs.map((r) => r.status), [200, 200, 200]);
+  const b = (await O('')).json().books[0];
+  assert.deepEqual([b.title, b.notes, b.loan.who, b.rating], ['Circe', 'firmado', 'Luis', 4]);
+  assert.equal((await O('/books/nada', 'PATCH', { notes: 'x' })).status, 404);
+  assert.equal((await call(L + '/books/x', { key: a.gift, method: 'PATCH', body: { notes: 'x' } })).status, 403);
+  await O('/sagas/s', 'PUT', { name: 'S', author: 'A', total: 3 });
+  await O('/sagas/s', 'PATCH', { total: null });
+  assert.equal((await O('/sagas/s', 'PATCH', { total: 0 })).status, 400);
+  const { name, author, total } = (await O('')).json().sagas[0];
+  assert.deepEqual([name, author, total], ['S', 'A', null]);
 });
