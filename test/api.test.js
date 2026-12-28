@@ -177,3 +177,29 @@ test('la fecha de salida se valida y se conserva', async () => {
   await P({ release: '2027-02-30' });
   assert.equal(await got(), null);
 });
+
+test('entregado, reto y fecha de lectura llegan solo a quien deben', async () => {
+  const a = await create('E'), L = '/lib/' + a.id, O = (p, method, body) => call(L + p, { key: a.owner, method, body }), G = (p, method, body) => call(L + p, { key: a.gift, method, body });
+  await O('/books/x', 'PUT', book());
+  await G('/claims/b:x', 'PUT', { who: 'Tía' });
+  const before = (await O('')).text;
+  assert.equal((await G('/claims/b:x', 'PATCH', { who: 'Tía', state: 'given' })).status, 200);
+  assert.equal((await G('')).json().claims[0].state, 'given');
+  assert.equal((await O('')).text, before, 'quien recibe el regalo no nota nada');
+
+  assert.equal((await O('/goals/2027', 'PUT', { n: 20 })).status, 200);
+  assert.equal((await O('/goals/2027', 'PUT', { n: 0 })).status, 400);
+  assert.equal((await G('/goals/2027', 'PUT', { n: 5 })).status, 403);
+  assert.deepEqual((await O('')).json().goals, { 2027: 20 });
+  assert.ok(!('goals' in (await G('')).json()));
+  await O('/goals/2027', 'PUT', { n: null });
+  assert.deepEqual((await O('')).json().goals, {});
+
+  const on = async (o) => { await O('/books/x', 'PUT', book({ status: 'have', ...o })); return (await O('')).json().books[0].readOn; };
+  assert.equal(await on({ read: 'read', readOn: '2026-05-12' }), '2026-05-12');
+  assert.ok(!('readOn' in (await G('')).json().books[0]));
+  assert.equal(await on({ read: 'read' }), '2026-05-12', 'una versión anterior de la app no la borra');
+  assert.equal(await on({ read: 'read', readOn: '2026' }), '2026');
+  assert.equal(await on({ read: 'read', readOn: '2026-13-01' }), null);
+  assert.equal(await on({ read: '', readOn: '2026' }), null);
+});

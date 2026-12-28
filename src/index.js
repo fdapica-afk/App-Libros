@@ -11,6 +11,8 @@ const SCHEMA = [
   // Estado y nota de cada reserva. Va aparte para no tocar las reservas que ya existían.
   `CREATE TABLE IF NOT EXISTS claim_info (lib TEXT NOT NULL, item TEXT NOT NULL, state TEXT NOT NULL, note TEXT NOT NULL, PRIMARY KEY (lib, item))`,
   `CREATE TABLE IF NOT EXISTS dates (lib TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, day TEXT NOT NULL, yearly INTEGER NOT NULL, PRIMARY KEY (lib, id))`,
+  // Retos de lectura. Solo los recibe la persona dueña.
+  `CREATE TABLE IF NOT EXISTS goals (lib TEXT NOT NULL, year INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (lib, year))`,
   `CREATE TABLE IF NOT EXISTS links (lib TEXT NOT NULL, role TEXT NOT NULL, sealed TEXT NOT NULL, PRIMARY KEY (lib, role))`,
 ];
 let ready;
@@ -42,7 +44,7 @@ const realDay = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) &
 const COVER = /^(https:\/\/(books\.google\.com|covers\.openlibrary\.org)\/|\/api\/covers\/[\w-]+$)/;
 
 // Lectura y préstamos son privados: el enlace de regalos no los recibe.
-const PRIVATE = ['read', 'rating', 'review', 'loan'];
+const PRIVATE = ['read', 'readOn', 'rating', 'review', 'loan'];
 function cleanLoan(v) {
   const who = text(v?.who, 60);
   return who ? { who, since: /^\d{4}-\d{2}-\d{2}$/.test(v.since) ? v.since : null } : null;
@@ -58,11 +60,12 @@ function cleanBook(given, old) {
   if (!['have', 'want', 'none'].includes(d.status)) throw new Fail(400, 'Estado no válido.');
   if (!['normal', 'especial', 'bolsillo'].includes(d.edition)) throw new Fail(400, 'Edición no válida.');
   const cover = text(d.cover, 500);
+  const readOn = /^(19|20)\d\d$/.test(d.readOn) ? d.readOn : realDay(d.readOn);
   return {
     title: text(d.title, 300), author: text(d.author, 300), publisher: text(d.publisher, 200),
     isbn: text(d.isbn, 20), description: text(d.description, 4000), notes: text(d.notes, 1000),
     status: d.status, edition: d.edition, sagaId, vol,
-    prio: [1, 2, 3].includes(d.prio) ? d.prio : 2, read: ['reading', 'read'].includes(d.read) ? d.read : '',
+    prio: [1, 2, 3].includes(d.prio) ? d.prio : 2, read: ['reading', 'read'].includes(d.read) ? d.read : '', readOn: d.read === 'read' ? readOn : null,
     rating: Number.isInteger(d.rating) ? number(d.rating, 1, 5) : null, review: text(d.review, 2000), loan: cleanLoan(d.loan),
     release: realDay(d.release), cover: COVER.test(cover) ? cover : null, created: number(d.created, 0, 1e14) ?? Date.now(),
   };
@@ -151,7 +154,7 @@ async function admin(req, env, area, id, action) {
   }
   if (!action && m === 'DELETE') {
     if (text((await body(req)).name, 80) !== row.name) throw new Fail(400, 'El nombre no coincide.');
-    await db.batch(['books', 'sagas', 'covers', 'claims', 'claim_info', 'dates', 'links'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ?`).bind(id))
+    await db.batch(['books', 'sagas', 'covers', 'claims', 'claim_info', 'dates', 'goals', 'links'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ?`).bind(id))
       .concat(db.prepare('DELETE FROM libraries WHERE id = ?').bind(id)));
     return ok();
   }
@@ -186,6 +189,7 @@ async function library(req, env, lib, kind, id) {
     const out = { name: row.name, role: who, books: b.results.map((x) => ({ ...JSON.parse(x.data), id: x.id })), sagas: s.results };
     // Las reservas solo se leen y se envían con el enlace de regalos.
     if (who === 'gift') for (const b of out.books) for (const k of PRIVATE) delete b[k];
+    if (who === 'owner') out.goals = Object.fromEntries((await db.prepare('SELECT year, n FROM goals WHERE lib = ?').bind(lib).all()).results.map((x) => [x.year, x.n]));
     if (who === 'gift') {
       const [c, f] = await db.batch([
         db.prepare("SELECT c.item, c.title, c.who, c.created, coalesce(i.state, '') AS state, coalesce(i.note, '') AS note FROM claims c LEFT JOIN claim_info i ON i.lib = c.lib AND i.item = c.item WHERE c.lib = ?").bind(lib),
@@ -203,7 +207,7 @@ async function library(req, env, lib, kind, id) {
     if (m === 'PUT' || m === 'PATCH') {
       const d = await body(req), name = text(d.who, 60);
       if (!name) throw new Fail(400, 'Escribe tu nombre.');
-      const info = db.prepare('INSERT OR REPLACE INTO claim_info VALUES (?, ?, ?, ?)').bind(lib, id, ['bought', 'share'].includes(d.state) ? d.state : '', text(d.note, 300));
+      const info = db.prepare('INSERT OR REPLACE INTO claim_info VALUES (?, ?, ?, ?)').bind(lib, id, ['bought', 'share', 'given'].includes(d.state) ? d.state : '', text(d.note, 300));
       if (m === 'PATCH') {
         const r = await db.prepare('UPDATE claims SET who = ? WHERE lib = ? AND item = ?').bind(name, lib, id).run();
         if (!r.meta.changes) throw new Fail(404, 'Esa reserva ya no existe.');
@@ -257,6 +261,13 @@ async function library(req, env, lib, kind, id) {
     const cid = newKey();
     await db.prepare('INSERT INTO covers VALUES (?, ?, ?)').bind(cid, lib, buf).run();
     return json({ url: `/api/covers/${cid}` }, 201);
+  }
+
+  if (kind === 'goals' && m === 'PUT' && /^20\d\d$/.test(id || '')) {
+    const { n } = await body(req);
+    if (n !== null && !(Number.isInteger(n) && n >= 1 && n <= 999)) throw new Fail(400, 'La meta debe ser un número entre 1 y 999.');
+    await (n === null ? db.prepare('DELETE FROM goals WHERE lib = ? AND year = ?').bind(lib, Number(id)) : db.prepare('INSERT OR REPLACE INTO goals VALUES (?, ?, ?)').bind(lib, Number(id), n)).run();
+    return ok();
   }
 
   if (!ID.test(id || '')) throw new Fail(404, 'No encontrado.');

@@ -7,7 +7,7 @@ App web para el móvil: los libros que tengo, los que quiero, su edición (norma
 | Enlace | Puede | No puede |
 | --- | --- | --- |
 | De la persona dueña | Añadir, editar y borrar libros y sagas | Saber si algo está reservado: el servidor no le envía ese dato |
-| De regalos | Ver los libros y los deseos, reservar un libro con nombre y nota, y apuntar fechas especiales | Cambiar los libros ni ver la lectura, las notas de lectura o los préstamos |
+| De regalos | Ver los libros y los deseos, reservar un libro con nombre y nota, y apuntar fechas especiales | Cambiar los libros ni ver la lectura, el reto, las notas de lectura o los préstamos |
 
 Quien tiene un enlace entra sin cuenta ni contraseña, así que trátalos como una llave. **No pases el enlace de regalos a la persona dueña.** Si se escapa, crea uno nuevo en **Mis bibliotecas**.
 
@@ -26,6 +26,14 @@ Desde **Mis bibliotecas** (`/admin.html`) se crean otras bibliotecas, se cambian
 Sin configurar nada se usa Open Library. Para usar también Google Books, crea una clave de la [Books API](https://developers.google.com/books/docs/v1/using) y añádela como secreto `GOOGLE_BOOKS_KEY`.
 
 Las sagas en español salen de `src/catalogo.json` (Wikidata, CC0; se rehace con `scripts/catalogo.py`) y de `src/extras.json`, donde se pueden añadir a mano las que falten.
+
+### Próximos tomos
+
+`public/lanzamientos.json` guarda los tomos con fecha ya anunciada en español: nombres de la saga, autor, tomo, título y día. La app propone en **Próximos** los de las sagas de cada biblioteca. Se escribe a mano, comprobando cada fecha en la editorial o en una librería.
+
+### Mi año
+
+El reto y el resumen de lectura solo los recibe el enlace de la persona dueña.
 
 ### Estilo según la época del año
 

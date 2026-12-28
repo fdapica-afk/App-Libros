@@ -170,3 +170,15 @@ header,main{position:relative;z-index:1}header{z-index:2}
 .tomo{width:88px;height:132px}.tomo i{position:absolute;left:5px;bottom:5px;min-width:24px;padding:2px 6px;border-radius:12px;background:hsl(var(--h) var(--s) 9%/.9);color:#fff;font:700 14px/20px "Alegreya Sans",sans-serif;text-align:center}
 .tomo.none .cov{filter:grayscale(1) brightness(.5)}.tomo.none{outline:2px dashed #ffffff80;outline-offset:-2px}.tomo.want{outline:3px solid var(--accent);outline-offset:-1px}.tomo.want i{background:var(--accent);color:var(--onaccent)}
 .spine.none{border-color:#ffffff66;color:#e6dfc6}
+
+/* Mi año */
+body:not(.ro) nav button{padding-inline:10px}@media(max-width:560px){body:not(.ro) nav button{padding:4px 7px}}@media(max-width:375px){nav button,.ro nav button,body:not(.ro) nav button{padding:4px 5px;font-size:14px}}
+.ynav{display:flex;align-items:center;justify-content:center;gap:18px;padding-top:18px}.ynav h2{font-size:34px}.ynav button{width:48px;font-size:26px;line-height:1;padding:0 0 4px}
+.saga>h3+*{margin-top:12px}.saga .big{font:italic 600 24px/1.2 "Cormorant Garamond",Georgia,serif;margin:14px 0 6px}.big b{font:800 44px/1 Fraunces,Georgia,serif;color:var(--accent)}.saga>.main,.saga>button{margin-top:14px}
+.saga h4{font:600 19px/1.2 Fraunces,Georgia,serif;margin:18px 0 10px}
+.reto{display:flex;flex-wrap:wrap;align-items:flex-end;gap:3px}.reto i{width:13px;border-radius:2px;border:1px dashed #ffffff70;border-bottom:4px solid hsl(var(--h) var(--s) 33%)}.reto .on{background:linear-gradient(90deg,#0004,#fff3 30%,#0000 60%,#0004),var(--c);border-color:#0000;border-bottom-color:hsl(var(--h) var(--s) 33%)}
+.months{display:flex;gap:4px;align-items:flex-end;height:118px;margin:12px 0}.months span{flex:1;text-align:center;color:var(--soft);font-size:15px}.months b{display:block;color:var(--ink);font-size:15px}.months i{display:block;background:var(--accent);border-radius:4px 4px 0 0}
+.favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:14px 10px;margin-bottom:6px}.favs .face{aspect-ratio:2/3;height:auto}.favs .face i{position:absolute;right:-4px;top:-8px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--onaccent);font:700 17px/30px "Alegreya Sans",sans-serif}
+.undated summary{padding:0}.undated[open] summary{padding-bottom:12px}.undated .chips{margin-top:12px}
+.offers{padding:18px 0 24px}.offers>p{color:var(--soft);margin-top:6px}#list>h2{margin-top:20px}.given{margin-top:14px}#l-readon small{color:var(--soft);font-size:15px}
+#i-img{width:100%;border-radius:12px}

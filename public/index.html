@@ -13,7 +13,7 @@
 </head><body class="e-navidad">
 <header><div class="wrap">
 <div class="top"><div><h1 id="name">Biblioteca</h1><p id="sub"></p></div><div class="foot"><a class="btn" id="mine" href="admin.html" hidden>Mis bibliotecas</a><button class="main own" id="add">Añadir libro</button></div></div>
-<nav aria-label="Secciones"><button data-tab="have">Tengo<b id="n-have"></b></button><button data-tab="want">Quiero<b id="n-want"></b></button><button data-tab="sagas">Sagas<b id="n-sagas"></b></button><button data-tab="soon" id="t-soon">Próximos<b id="n-soon"></b></button><button data-tab="gifts" class="gift">Regalos<b id="n-gifts"></b></button></nav>
+<nav aria-label="Secciones"><button data-tab="have">Tengo<b id="n-have"></b></button><button data-tab="want">Quiero<b id="n-want"></b></button><button data-tab="sagas">Sagas<b id="n-sagas"></b></button><button data-tab="soon" id="t-soon">Próximos<b id="n-soon"></b></button><button data-tab="year" class="own">Mi año<b id="n-year"></b></button><button data-tab="gifts" class="gift">Regalos<b id="n-gifts"></b></button></nav>
 <div id="top"></div></div></header>
 <main class="wrap">
 <p id="note" role="status">Cargando tus libros…</p>
@@ -48,6 +48,7 @@
 <details id="more"><summary>Editorial, ISBN y sinopsis</summary><label>Editorial<input id="b-pub" name="publisher" autocomplete="off"></label><label>ISBN<input id="b-isbn" name="isbn" autocomplete="off"></label><label>Sinopsis<textarea id="b-desc" name="description" rows="5"></textarea></label></details>
 <div class="box" id="mybox"><p>Solo tú ves la lectura y los préstamos.</p>
 <fieldset><legend>Lectura</legend><div class="opts"><label><input type="radio" name="read" id="b-r0" value=""><span>Pendiente</span></label><label><input type="radio" name="read" id="b-r1" value="reading"><span>Leyendo</span></label><label><input type="radio" name="read" id="b-r2" value="read"><span>Leído</span></label></div></fieldset>
+<label id="l-readon">Lo terminé el<input id="b-readon" name="readOn" type="date"><small id="b-readhint"></small></label>
 <fieldset id="l-rate"><legend>Mi nota</legend><div class="opts rate"><label><input type="radio" name="rating" id="b-n0" value=""><span>Sin nota</span></label><label><input type="radio" name="rating" id="b-n1" value="1"><span>1</span></label><label><input type="radio" name="rating" id="b-n2" value="2"><span>2</span></label><label><input type="radio" name="rating" id="b-n3" value="3"><span>3</span></label><label><input type="radio" name="rating" id="b-n4" value="4"><span>4</span></label><label><input type="radio" name="rating" id="b-n5" value="5"><span>5</span></label></div></fieldset>
 <label id="l-review">Mi comentario<textarea id="b-review" name="review" rows="2"></textarea></label>
 <div class="two"><label>Prestado a<input id="b-loan" name="loan" autocomplete="off" placeholder="Nadie"></label><label>Desde<input id="b-since" name="since" type="date"></label></div></div>
@@ -79,7 +80,7 @@
 <dialog id="d-gift" aria-labelledby="g-h"><form id="f-gift" novalidate>
 <h2 id="g-h">Reservar regalo</h2><p id="g-what"></p>
 <label>Quién lo regala<input id="g-who" autocomplete="name" maxlength="60"></label>
-<fieldset><legend>¿Cómo va?</legend><div class="opts"><label><input type="radio" name="state" value="" checked><span>Por comprar</span></label><label><input type="radio" name="state" value="bought"><span>Ya comprado</span></label><label><input type="radio" name="state" value="share"><span>A medias</span></label></div></fieldset>
+<fieldset><legend>¿Cómo va?</legend><div class="opts"><label><input type="radio" name="state" value="" checked><span>Por comprar</span></label><label><input type="radio" name="state" value="bought"><span>Ya comprado</span></label><label><input type="radio" name="state" value="share"><span>A medias</span></label><label><input type="radio" name="state" value="given"><span>Entregado</span></label></div></fieldset>
 <label>Nota (opcional)<textarea id="g-note" rows="2" maxlength="300" placeholder="Busco a alguien para pagarlo a medias"></textarea></label>
 <p>Lo verán las demás personas con el enlace de regalos. No aparece en el enlace de quien recibe el regalo.</p>
 <p class="err" id="g-err" role="alert" hidden></p>
@@ -94,6 +95,14 @@
 <p class="err" id="t-err" role="alert" hidden></p>
 <div class="foot"><button class="main">Guardar</button><button type="button" class="del" id="t-del">Eliminar</button><button type="button" data-close>Cancelar</button></div>
 </form></dialog>
+<dialog id="d-goal" aria-labelledby="m-h"><form id="f-goal" novalidate>
+<h2 id="m-h">Reto de lectura</h2>
+<label>Libros que quiero leer<input id="m-n" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="20"></label>
+<p>Solo tú ves tu reto y tu resumen.</p>
+<p class="err" id="m-err" role="alert" hidden></p>
+<div class="foot"><button class="main">Guardar</button><button type="button" class="del" id="m-del">Quitar reto</button><button type="button" data-close>Cancelar</button></div>
+</form></dialog>
+<dialog id="d-pic" aria-labelledby="i-h"><div class="luck"><h2 id="i-h">Tu año en una imagen</h2><p id="i-msg" role="status"></p><img id="i-img" alt="" hidden><div class="foot"><button class="main" id="i-share" hidden>Compartir</button><button id="i-save" hidden>Guardar imagen</button><button data-close>Cerrar</button></div></div></dialog>
 <dialog id="d-one" aria-label="Ficha del libro"><div class="luck"><ul id="o-body"></ul><div class="foot"><button data-close>Cerrar</button></div></div></dialog>
 <dialog id="d-luck" aria-labelledby="l-h"><div class="luck"><h2 id="l-h"></h2><div id="l-body" aria-live="polite"></div><div class="foot" id="l-acts"></div></div></dialog>
 <div id="toast" role="status" hidden><span></span><button id="undo">Deshacer</button></div>
