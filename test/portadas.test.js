@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coversIn, lookup, spanishCovers } from '../src/portadas.js';
+import { coversIn, lookup, spanishCovers, spanishFor, titleIn } from '../src/portadas.js';
 import { byKey } from '../src/catalogo.js';
 import { merge } from '../src/series.js';
 
@@ -35,4 +35,16 @@ test('mira todas las ediciones de la obra', () => {
 test('la portada elegida a mano en el catálogo va primero', () => {
   assert.equal(lookup({ title: 'El día de la Trilla', author: 'Rebecca Yarros' }).own, 15262261);
   assert.match(merge(byKey('empireo'), docs, docs).find((v) => v.vol === 3.5).cover, /\/15262261-L/);
+});
+
+test('un libro guardado con el título original pasa al español', async () => {
+  const r = await spanishFor({ title: 'Onyx Storm', author: 'Rebecca Yarros' });
+  assert.equal(r.title, 'Alas de ónix');
+  assert.ok(r.ids.length);
+  assert.equal((await spanishFor({ title: 'Alas de ónix', author: 'Rebecca Yarros' })).title, '');
+  assert.deepEqual(await spanishFor({ title: 'Onyx Storm', author: 'Rebecca Yarros', isbn: '9781649374189' }), { ids: [], title: '' }, 'un ejemplar en inglés se queda igual');
+  assert.equal((await spanishFor({ title: 'Mi título', author: 'Rebecca Yarros', saga: 'Empíreo', vol: 3 })).title, '', 'un título escrito a mano se respeta');
+  const spa = [{ key: '/languages/spa' }];
+  assert.equal(titleIn([{ title: 'la asistenta', languages: spa }, { title: 'La asistenta', languages: spa }, { title: 'Uno / Dos / Tres', languages: spa }, { title: 'La femme de ménage', languages: [{ key: '/languages/fre' }] }], 'The Housemaid'), 'La asistenta');
+  assert.equal(titleIn([{ title: 'After', languages: spa }, { title: 'After 1', languages: spa }], 'After'), '');
 });

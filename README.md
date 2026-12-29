@@ -27,9 +27,9 @@ Sin configurar nada se usa Open Library. Para usar también Google Books, crea u
 
 Las sagas en español salen de `src/catalogo.json` (Wikidata, CC0; se rehace con `scripts/catalogo.py`) y de `src/extras.json`, donde se pueden añadir a mano las que falten.
 
-### Portadas en español
+### Portadas y títulos en español
 
-Cada 5 minutos se revisan unas pocas portadas de Open Library guardadas en otro idioma y se cambian por la de la edición en español, si existe (`src/portadas.js`). No se tocan las fotos subidas ni los ejemplares con ISBN extranjero. La tabla `cover_checks` guarda la anterior.
+Los libros guardados en otro idioma pasan al español (`src/portadas.js`): la app abierta pide revisar los suyos de dos en dos y, además, hay una revisión cada 5 minutos. Cambia la portada de Open Library por la de la edición en español, y el título original de libros y sagas por el español. No toca las fotos subidas ni los ejemplares con ISBN extranjero. Lo anterior queda en `cover_checks` y `title_was`; un título solo se cambia una vez, así que se puede volver a poner a mano. `src/portadas-es.json` guarda las portadas ya buscadas de las sagas de `src/extras.json`.
 
 ### Sinopsis
 

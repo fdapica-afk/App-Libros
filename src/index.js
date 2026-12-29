@@ -2,7 +2,7 @@ import { search } from './search.js';
 import { series, searchSagas } from './series.js';
 import { remoteCover } from './covers.js';
 import { sameBook } from '../public/libros.js';
-import { reviewCovers } from './portadas.js';
+import { reviewBooks } from './portadas.js';
 import { synopsis } from './sinopsis.js';
 
 const SCHEMA = [
@@ -22,6 +22,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS cover_checks (lib TEXT NOT NULL, id TEXT NOT NULL, cover TEXT NOT NULL, was TEXT, PRIMARY KEY (lib, id))`,
   // Sinopsis encontradas, comunes a todas las bibliotecas. No dice de quién es cada libro.
   `CREATE TABLE IF NOT EXISTS synopses (id TEXT PRIMARY KEY, lang TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)`,
+  // Títulos y nombres de saga que se han pasado al español, con el que tenían.
+  `CREATE TABLE IF NOT EXISTS title_was (lib TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, PRIMARY KEY (lib, id))`,
   `CREATE TABLE IF NOT EXISTS links (lib TEXT NOT NULL, role TEXT NOT NULL, sealed TEXT NOT NULL, PRIMARY KEY (lib, role))`,
 ];
 let ready;
@@ -175,7 +177,7 @@ async function admin(req, env, area, id, action) {
   }
   if (!action && m === 'DELETE') {
     if (text((await body(req)).name, 80) !== row.name) throw new Fail(400, 'El nombre no coincide.');
-    await db.batch(['books', 'sagas', 'covers', 'claims', 'claim_info', 'gone', 'dates', 'goals', 'cover_checks', 'links'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ?`).bind(id))
+    await db.batch(['books', 'sagas', 'covers', 'claims', 'claim_info', 'gone', 'dates', 'goals', 'cover_checks', 'title_was', 'links'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ?`).bind(id))
       .concat(db.prepare('DELETE FROM libraries WHERE id = ?').bind(id)));
     return ok();
   }
@@ -253,6 +255,9 @@ async function library(req, env, lib, kind, id) {
     const b = JSON.parse(row.data);
     return json(b.description ? { text: b.description, lang: 'es' } : await synopsis(db, { ...b, author: b.author || row.writer, saga: row.saga }));
   }
+
+  // La app abierta pide revisar sus libros de dos en dos. Solo pone en español portadas y títulos; no acepta datos.
+  if (kind === 'review' && m === 'POST') return json(await reviewBooks(db, { lib }));
 
   // Fechas especiales de quienes regalan: la persona dueña tampoco las recibe.
   if (kind === 'dates') {
@@ -357,11 +362,11 @@ async function library(req, env, lib, kind, id) {
 }
 
 export default {
-  // Cada pocos minutos pone en español las portadas que se guardaron en otro idioma.
+  // Cada pocos minutos pone en español portadas y títulos que se guardaron en otro idioma.
   async scheduled(event, env) {
     await init(env.DB);
-    const r = await reviewCovers(env.DB);
-    if (r.seen) console.log(`portadas: ${r.seen} revisadas, ${r.changed} cambiadas`);
+    const r = await reviewBooks(env.DB);
+    if (r.seen) console.log(`revisión: ${r.done} de ${r.seen}, ${r.changed} cambios`);
   },
   async fetch(req, env) {
     try {

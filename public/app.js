@@ -480,9 +480,17 @@ const note=m=>{$('note').textContent=m;$('note').hidden=!m};
 // Si no hay conexión, lo intenta de nuevo sola cada pocos segundos y en cuanto vuelve.
 let again;
 const refresh=()=>{clearTimeout(again);if(document.hidden||!lib)return;if(writes||busy||document.querySelector('dialog[open]')){if(!$('note').hidden)again=setTimeout(refresh,8000)}else load()};
+// Mientras la app está abierta, sus libros pasan al español sin esperar a la revisión de cada pocos minutos.
+let reviewed='';
+async function review(){const from=lib+key;if(reviewed===from)return;reviewed=from;let news=0,bad=0;
+  for(let i=0;i<400&&from===lib+key&&!document.hidden;i++){let r;try{r=await api('/review','POST')}catch{r={seen:1,done:0,changed:0}}
+    news+=r.changed;bad=r.done||!r.seen?0:bad+1;
+    if(news&&(news>=4||!r.seen)&&!document.querySelector('dialog[open]')){news=0;await load()}
+    if(!r.seen||bad>2)break}
+  if(news&&from===lib+key)load();if(document.hidden||bad>2)reviewed=''}
 async function load(){clearTimeout(again);if(writes||busy)return;const from=lib+key;try{const d=await api('');if(from!==lib+key||writes||busy)return;books=d.books;sagas=d.sagas;claims=d.claims||[];dates=d.dates||[];goals=d.goals||{};
     if(!ready){ro=d.role!=='owner';document.body.classList.toggle('ro',ro);if(ro&&!moved||ro&&tab==='year')tab='want';if(!ro&&tab==='gifts')tab='have';$('name').textContent=document.title=d.name}
-    ready=true;note('');render()}
+    ready=true;note('');render();review()}
   catch(e){if(from!==lib+key)return;note(e.status===403?'Este enlace ya no es válido. Pide uno nuevo a quien te lo pasó.':e.status?e.message:'Sin conexión. En cuanto vuelva, la app lo intentará sola.');if(e.status!==403)again=setTimeout(refresh,8000)}}
 function enter(){const pass=store('admin');$('mine').hidden=!pass;
   const m=/^#?([\w-]+)(?:\.(\w+))?$/.exec(location.hash||store('last')||'');
