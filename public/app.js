@@ -2,6 +2,7 @@ import{vestir,epoca}from'./epoca.js';
 import{propuestas}from'./proximos.js';
 import{resumen,ritmo,imagen}from'./lectura.js';
 import{norm,sameBook,sagaTyped,changes}from'./libros.js';
+import{juntos,colocar}from'./baldas.js';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fold=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const PAL=[['#f2b632','#2b1d00'],['#d8432b','#fff'],['#f4efe2','#17343a'],['#28356f','#fff'],['#ef8fa3','#3a0a16'],['#7fc4c9','#06282d'],['#7a2946','#fff'],['#e8743b','#2a0d00']];
@@ -107,13 +108,12 @@ function standing(b,face,fw){const c=ro&&claimOf(itemKey(b)),h=hash(groupOf(b)),
   const w=(b.edition==='especial'?42:b.edition==='bolsillo'?29:33)+h%6,tall=(b.edition==='especial'?172:b.edition==='bolsillo'?122:146)+h%5*4;
   return{w,html:`<button class="lomo f${h%4} ${esc(b.edition)}" data-one="${esc(b.id)}" style="${css(b)};width:${w}px;height:${tall}px" aria-label="${label}" title="${esc(t)}"><span>${esc(b.title||sagaOf(b)?.name||t)}</span>${sagaOf(b)?`<i>${esc(num(b.vol))}</i>`:''}${tie}</button>`}}
 function caseView(){const r=rows();if(!r.length)return bookView()+balda(deco(0),'solo')+balda(deco(2)+deco(4),'solo');
-  const W=$('list').clientWidth-12,all=view==='covers',per=Math.max(3,Math.floor(W/128)),fw=all?Math.floor((W-(per-1)*8)/per):Math.min(112,Math.floor(W/3.3)),gap=all?8:3,rows_=[];
-  let line=[],used=0,n=0,prev=null;const room=()=>W-(rows_.length%(all?3:2)===(all?1:0)?DECO[n%DECO.length][1]+10:0);
-  const end=last=>{const free=W-used,d=DECO[n%DECO.length];let x=line.join('');if(free>=d[1]+6&&(last||room()<W)){x=rows_.length%4===2?deco(n)+x:x+deco(n);n++}rows_.push(balda(x));line=[];used=0};
-  for(const b of r.slice(0,shown)){const g=groupOf(b),it=standing(b,all||(!!okCover(b.cover)&&g!==prev),fw);prev=g;
-    if(line.length&&used+it.w>room())end();line.push(it.html);used+=it.w+gap}
-  end(true);while(rows_.length<3)rows_.push(balda(deco(n++),'solo'));
-  return `<div class="case ${all?'all':''}">${rows_.join('')}</div>${r.length>shown?`<p style="padding-top:16px"><button data-more>Ver más (${r.length-shown})</button></p>`:''}`}
+  const W=$('list').clientWidth-12,all=view==='covers',per=Math.max(3,Math.floor(W/128)),fw=all?Math.floor((W-(per-1)*8)/per):Math.min(112,Math.floor(W/3.3)),gap=all?8:3;
+  // Sin partir sagas: el reparto está en baldas.js. Los adornos van donde sobra sitio.
+  const groups=juntos(r,groupOf,shown),seen=groups.reduce((n,g)=>n+g.length,0),packs=groups.map(g=>g.sort((a,b)=>(a.vol??0)-(b.vol??0)).map((b,i)=>standing(b,all||(!!okCover(b.cover)&&!i),fw)));let n=0;
+  const rows_=colocar(packs,{ancho:W,hueco:gap,reserva:k=>k%(all?3:2)===(all?1:0)?DECO[k%DECO.length][1]+10:0}).map(({items,libre,adorno},k)=>{let x=items.map(i=>i.html).join('');if(adorno&&libre>=DECO[n%DECO.length][1]+6){x=k%4===2?deco(n)+x:x+deco(n);n++}return balda(x)});
+  while(rows_.length<3)rows_.push(balda(deco(n++),'solo'));
+  return `<div class="case ${all?'all':''}">${rows_.join('')}</div>${r.length>seen?`<p style="padding-top:16px"><button data-more>Ver más (${r.length-seen})</button></p>`:''}`}
 let caseW=0;addEventListener('resize',()=>{if(ready&&innerWidth!==caseW&&!document.querySelector('dialog[open]')){caseW=innerWidth;render()}});
 function openOne(b){synLong='';$('o-body').innerHTML=card(b,true);$('o-syn').innerHTML=synBox(b);$('d-one').showModal();loadSyn(b)}
 function bookView(){const r=rows();
