@@ -27,6 +27,10 @@ Sin configurar nada se usa Open Library. Para usar también Google Books, crea u
 
 Las sagas en español salen de `src/catalogo.json` (Wikidata, CC0; se rehace con `scripts/catalogo.py`) y de `src/extras.json`, donde se pueden añadir a mano las que falten.
 
+### Portadas en español
+
+Cada 5 minutos se revisan unas pocas portadas de Open Library guardadas en otro idioma y se cambian por la de la edición en español, si existe (`src/portadas.js`). No se tocan las fotos subidas ni los ejemplares con ISBN extranjero. La tabla `cover_checks` guarda la anterior.
+
 ### Próximos tomos
 
 `public/lanzamientos.json` guarda los tomos con fecha ya anunciada en español: nombres de la saga, autor, tomo, título y día. La app propone en **Próximos** los de las sagas de cada biblioteca. Se escribe a mano, comprobando cada fecha en la editorial o en una librería.

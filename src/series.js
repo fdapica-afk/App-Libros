@@ -1,10 +1,9 @@
 // Tomos de una saga según Open Library, con los títulos en español cuando los hay.
 import { byKey, matching, named, norm, ofBook, sameAuthor, sameName } from './catalogo.js';
+import { cleanTitle, spanishCovers, FIELDS } from './portadas.js';
 import { get, isbnOf, seriesOf, wordsOf, olCover, OL, UA } from './search.js';
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-// «Trono de cristal / Throne of Glass (Saga)» → «Trono de cristal»
-export const cleanTitle = (t) => String(t || '').split(/\s*\/\s+|\s+\/\s*/)[0].replace(/\s*[([][^()[\]]*[)\]]\s*$/, '').trim();
 
 const docs = async (q, fields, limit) => (await get(`${OL}/search.json?${new URLSearchParams({ q, limit: String(limit), fields })}`, UA)).docs || [];
 
@@ -48,7 +47,8 @@ export function merge(s, all, spanish) {
   const mine = s.vols.map(([vol, t, original, own]) => {
     const names = [norm(t), norm(original)].filter(Boolean), at = more.find((m) => m.vol === vol);
     const d = all.find((x) => names.includes(norm(cleanTitle(x.title))) || names.includes(norm(cleanTitle(es.get(x.key)?.title)))), e = d && es.get(d.key);
-    return { vol, title: t || (at?.translated && at.title) || original, translated: !!(t || at?.translated), author: s.author, cover: olCover(e?.cover_i) || olCover(d?.cover_i) || at?.cover || own || '' };
+    const title = t || (at?.translated && at.title) || original;
+    return { vol, title, translated: !!(t || at?.translated), author: s.author, cover: olCover(spanishCovers(spanish, [title], s.author)[0]) || olCover(e?.cover_i) || olCover(d?.cover_i) || at?.cover || own || '' };
   });
   const extra = more.filter((m) => Number.isInteger(m.vol) && m.vol > 0 && !s.skip?.includes(m.vol) && !mine.some((v) => v.vol === m.vol || norm(v.title) === norm(m.title)));
   return [...mine, ...extra].sort((a, b) => a.vol - b.vol);
@@ -60,7 +60,7 @@ async function fromCatalogue(s) {
   const q = `author:(${wordsOf(s.author).split(' ').pop()}) AND (${[...any].join(' OR ')})`;
   const [all, spanish] = await Promise.all([
     docs(q, 'key,title,author_name,edition_count,cover_i,series_key,series_name,series_position', 100).catch(() => []),
-    docs(`${q} AND language:spa`, 'key,editions,editions.title,editions.cover_i', 100).catch(() => []),
+    docs(`${q} AND language:spa`, FIELDS, 100).catch(() => []),
   ]);
   return { name: s.name, alt: s.alt, volumes: merge(s, all, spanish) };
 }

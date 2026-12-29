@@ -2,6 +2,7 @@ import { search } from './search.js';
 import { series, searchSagas } from './series.js';
 import { remoteCover } from './covers.js';
 import { sameBook } from '../public/libros.js';
+import { reviewCovers } from './portadas.js';
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS libraries (id TEXT PRIMARY KEY, name TEXT NOT NULL, owner_hash TEXT NOT NULL, gift_hash TEXT NOT NULL, created INTEGER NOT NULL)`,
@@ -16,6 +17,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS dates (lib TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, day TEXT NOT NULL, yearly INTEGER NOT NULL, PRIMARY KEY (lib, id))`,
   // Retos de lectura. Solo los recibe la persona dueña.
   `CREATE TABLE IF NOT EXISTS goals (lib TEXT NOT NULL, year INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (lib, year))`,
+  // Portadas ya revisadas y, si se cambió, la que había.
+  `CREATE TABLE IF NOT EXISTS cover_checks (lib TEXT NOT NULL, id TEXT NOT NULL, cover TEXT NOT NULL, was TEXT, PRIMARY KEY (lib, id))`,
   `CREATE TABLE IF NOT EXISTS links (lib TEXT NOT NULL, role TEXT NOT NULL, sealed TEXT NOT NULL, PRIMARY KEY (lib, role))`,
 ];
 let ready;
@@ -169,7 +172,7 @@ async function admin(req, env, area, id, action) {
   }
   if (!action && m === 'DELETE') {
     if (text((await body(req)).name, 80) !== row.name) throw new Fail(400, 'El nombre no coincide.');
-    await db.batch(['books', 'sagas', 'covers', 'claims', 'claim_info', 'gone', 'dates', 'goals', 'links'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ?`).bind(id))
+    await db.batch(['books', 'sagas', 'covers', 'claims', 'claim_info', 'gone', 'dates', 'goals', 'cover_checks', 'links'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ?`).bind(id))
       .concat(db.prepare('DELETE FROM libraries WHERE id = ?').bind(id)));
     return ok();
   }
@@ -343,6 +346,12 @@ async function library(req, env, lib, kind, id) {
 }
 
 export default {
+  // Cada pocos minutos pone en español las portadas que se guardaron en otro idioma.
+  async scheduled(event, env) {
+    await init(env.DB);
+    const r = await reviewCovers(env.DB);
+    if (r.seen) console.log(`portadas: ${r.seen} revisadas, ${r.changed} cambiadas`);
+  },
   async fetch(req, env) {
     try {
       const [, api, area, a, b, c] = new URL(req.url).pathname.split('/').map(decodeURIComponent);
