@@ -1,6 +1,6 @@
 // Tomos de una saga según Open Library, con los títulos en español cuando los hay.
 import { byKey, matching, named, norm, ofBook, sameAuthor, sameName } from './catalogo.js';
-import { cleanTitle, spanishCovers, FIELDS } from './portadas.js';
+import { cleanTitle, coverUrl, known, spanishCovers, FIELDS } from './portadas.js';
 import { get, isbnOf, seriesOf, wordsOf, olCover, OL, UA } from './search.js';
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -48,7 +48,7 @@ export function merge(s, all, spanish) {
     const names = [norm(t), norm(original)].filter(Boolean), at = more.find((m) => m.vol === vol);
     const d = all.find((x) => names.includes(norm(cleanTitle(x.title))) || names.includes(norm(cleanTitle(es.get(x.key)?.title)))), e = d && es.get(d.key);
     const title = t || (at?.translated && at.title) || original;
-    return { vol, title, translated: !!(t || at?.translated), author: s.author, cover: own || olCover(spanishCovers(spanish, [title], s.author)[0]) || olCover(e?.cover_i) || olCover(d?.cover_i) || at?.cover || '' };
+    return { vol, title, translated: !!(t || at?.translated), author: s.author, cover: own || coverUrl(known({ titles: [title], author: s.author })[0]) || olCover(spanishCovers(spanish, [title], s.author)[0]) || olCover(e?.cover_i) || olCover(d?.cover_i) || at?.cover || '' };
   });
   const extra = more.filter((m) => Number.isInteger(m.vol) && m.vol > 0 && !s.skip?.includes(m.vol) && !mine.some((v) => v.vol === m.vol || norm(v.title) === norm(m.title)));
   return [...mine, ...extra].sort((a, b) => a.vol - b.vol);

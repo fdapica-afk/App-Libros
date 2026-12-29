@@ -29,7 +29,7 @@ Las sagas en español salen de `src/catalogo.json` (Wikidata, CC0; se rehace con
 
 ### Portadas y títulos en español
 
-Los libros guardados en otro idioma pasan al español (`src/portadas.js`): la app abierta pide revisar los suyos de dos en dos y, además, hay una revisión cada 5 minutos. Cambia la portada de Open Library por la de la edición en español, y el título original de libros y sagas por el español. No toca las fotos subidas ni los ejemplares con ISBN extranjero. Lo anterior queda en `cover_checks` y `title_was`; un título solo se cambia una vez, así que se puede volver a poner a mano. `src/portadas-es.json` guarda las portadas ya buscadas de las sagas de `src/extras.json`.
+Los libros guardados en otro idioma pasan al español (`src/portadas.js`): la app abierta pide revisar los suyos de dos en dos y, además, hay una revisión cada 5 minutos. Cambia la portada de Open Library por la de la edición en español, de Open Library o, si allí no está, de Google Books, y el título original de libros y sagas por el español. No toca las fotos subidas ni los ejemplares con ISBN extranjero. Lo anterior queda en `cover_checks` y `title_was`; un título solo se cambia una vez, así que se puede volver a poner a mano. `src/portadas-es.json` guarda las portadas ya buscadas de las sagas de `src/extras.json`.
 
 ### Sinopsis
 

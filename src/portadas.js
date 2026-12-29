@@ -44,8 +44,10 @@ export function coversIn(entries, { titles, translated }) {
     .flatMap((e) => (e.covers || []).filter((c) => c > 0));
 }
 
+// Una portada es el número que tiene en Open Library o el código del libro en Google Books.
+export const coverUrl = (id) => (typeof id === 'number' ? olCover(id) : id ? `https://books.google.com/books/content?${id.startsWith('ISBN') ? 'vid' : 'id'}=${id}&printsec=frontcover&img=1&zoom=1&fife=w400` : '');
 // Portadas ya buscadas de las sagas de extras.json: no hace falta preguntar otra vez.
-const known = (l) => KNOWN.find(([t, a]) => l.titles.some((x) => norm(x) === norm(t)) && sameAuthor(a, l.author))?.[2] || [];
+export const known = (l) => KNOWN.find(([t, a]) => l.titles.some((x) => norm(x) === norm(t)) && sameAuthor(a, l.author))?.[2] || [];
 
 // El título de las ediciones en español cuando ninguna se llama como el libro guardado.
 export function titleIn(entries, own) {
@@ -58,10 +60,32 @@ export function titleIn(entries, own) {
   return t[0].toUpperCase() + t.slice(1);
 }
 
+const text = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+// Libros en español con portada en una respuesta de Google Books: «Pecados 3. Rey de la codicia» vale para «Rey de la codicia».
+export function fromFeed(xml, titles, author) {
+  const want = titles.map(norm).filter(Boolean);
+  return [...xml.matchAll(/<entry>.*?<\/entry>/gs)].map(([e]) => ({
+    id: /\/volumes\/([\w-]+)<\/id>/.exec(e)?.[1], title: text(/<dc:title>(.*?)<\/dc:title>/s.exec(e)?.[1] || ''), spanish: /<dc:language>es</.test(e), image: e.includes('/2008/thumbnail'),
+    authors: [...e.matchAll(/<dc:creator>(.*?)<\/dc:creator>/gs)].map((m) => text(m[1])),
+  })).filter((b) => {
+    const t = norm(cleanTitle(b.title)), tail = norm(b.title.split(/\d+\s*[.:]\s+/).pop().split(/\.\s+Edici/)[0].replace(/\s*\([^)]*\)\s*$/, ''));
+    return b.id && b.spanish && b.image && !/\s\/\s.*\s\/\s|gu[ií]a de lectura|resumen|estuche|pack /i.test(b.title) && (want.includes(t) || want.includes(tail)) && b.authors.some((a) => sameAuthor(a, author));
+  }).map((b) => b.id);
+}
+// Google Books tiene portadas de España que faltan en Open Library. Si no responde, el libro se queda como está.
+async function google(l) {
+  const r = await fetch(`https://books.google.com/books/feeds/volumes?${new URLSearchParams({ q: `${wordsOf(l.titles[0])} ${wordsOf(l.author.split(',')[0])}`, 'max-results': '10' })}`, { headers: UA, signal: AbortSignal.timeout(7000) }).catch(() => null);
+  return r?.ok ? fromFeed(await r.text(), l.titles, l.author) : [];
+}
+
 // { ids, title }: portadas en español de un libro y, si está guardado con el título original, el español.
 export async function spanishFor(b) {
   const l = lookup(b);
   if (!l) return { ids: [], title: '' };
+  const r = await inOpenLibrary(b, l);
+  return r.ids.length ? r : { ...r, ids: await google(r.title ? { ...l, titles: [r.title] } : l) };
+}
+async function inOpenLibrary(b, l) {
   const own = cleanTitle(b.title), title = own && l.translated && norm(own) === norm(l.en) ? l.titles[0] : '';
   const ready = [...(l.own ? [l.own] : []), ...known(l)];
   if (ready.length) return { ids: ready, title };
@@ -83,7 +107,7 @@ export async function spanishFor(b) {
 }
 
 // Al mejorar la búsqueda se sube este número y se vuelven a mirar todos.
-const RULES = 3;
+const RULES = 4;
 const ID = /^https:\/\/covers\.openlibrary\.org\/b\/id\/(\d+)-/;
 
 // Pone en español el nombre de las sagas guardadas con el original.
@@ -112,7 +136,7 @@ export async function reviewBooks(db, { limit = 2, lib = null, find = spanishFor
   let done = 0, changed = sagas.length;
   const one = async (row) => {
     const b = JSON.parse(row.data), was = b.cover || '', { ids, title } = await find({ ...b, author: b.author || row.writer, saga: row.saga });
-    const now = Number(ID.exec(was)?.[1]) || 0, next = now && ids.length && !ids.includes(now) ? olCover(ids[0]) : was;
+    const now = Number(ID.exec(was)?.[1]) || 0, next = now && ids.length && !ids.includes(now) ? coverUrl(ids[0]) : was;
     const jobs = [];
     if (title && b.title && !row.retitled) jobs.push(db.prepare("INSERT OR IGNORE INTO title_was VALUES (?1, 'b:' || ?2, ?3)").bind(row.lib, row.id, b.title),
       db.prepare("UPDATE books SET data = json_set(data, '$.title', ?1) WHERE lib = ?2 AND id = ?3 AND json_extract(data, '$.title') = ?4").bind(title, row.lib, row.id, b.title));
