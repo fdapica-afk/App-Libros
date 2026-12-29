@@ -61,7 +61,7 @@ test('un tomo del catálogo sale en la búsqueda aunque el buscador externo no l
   assert.equal(withCatalogue([b], [{ ...b, title: 'EL DIA DE LA TRILLA', isbn: '1' }]).length, 1, 'no se repite');
   const v = merge(byKey('empireo'), [], []);
   assert.deepEqual(v.map((x) => x.vol), [1, 2, 3, 3.5]);
-  assert.match(v[3].cover, /^https:\/\/books\.google\.com\/books\//);
+  assert.match(v[3].cover, /^https:\/\/covers\.openlibrary\.org\/b\/id\//);
 });
 
 test('los ajustes añaden, corrigen y quitan tomos', () => {

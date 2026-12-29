@@ -115,13 +115,25 @@ function caseView(){const r=rows();if(!r.length)return bookView()+balda(deco(0),
   end(true);while(rows_.length<3)rows_.push(balda(deco(n++),'solo'));
   return `<div class="case ${all?'all':''}">${rows_.join('')}</div>${r.length>shown?`<p style="padding-top:16px"><button data-more>Ver más (${r.length-shown})</button></p>`:''}`}
 let caseW=0;addEventListener('resize',()=>{if(ready&&innerWidth!==caseW&&!document.querySelector('dialog[open]')){caseW=innerWidth;render()}});
-function openOne(b){$('o-body').innerHTML=card(b);$('d-one').showModal()}
+function openOne(b){synLong='';$('o-body').innerHTML=card(b,true);$('o-syn').innerHTML=synBox(b);$('d-one').showModal();loadSyn(b)}
 function bookView(){const r=rows();
   if(!r.length)return books.some(b=>b.status===tab)?'<div class="empty"><h2>Nada coincide</h2><p>Prueba con otra búsqueda o quita los filtros.</p><button data-clear>Quitar filtros</button></div>'
    :tab==='have'?'<div class="empty"><h2>La estantería está vacía</h2><p class="own">Añade tu primer libro, o crea una saga y marca de una vez los tomos que tienes.</p><div class="foot"><button class="main own" data-new>Añadir libro</button><button data-news class="own">Nueva saga</button></div></div>'
    :'<div class="empty"><h2>Aún no hay ningún libro en la lista de deseos</h2><p class="own">Apunta aquí los que te gustaría comprar. Cuando los tengas, pasan a tu estantería con un toque.</p><button class="main own" data-new>Añadir un libro que quiero</button></div>';
   return `<ul>${r.slice(0,shown).map(card).join('')}</ul>${r.length>shown?`<p style="padding-top:16px"><button data-more>Ver más (${r.length-shown})</button></p>`:''}`}
-const card=b=>{const tab=b.status;return `<li class="row">${cover(b)}<div class="info"><strong>${esc(nameOf(b))}</strong><small>${esc(meta(b))}</small>${tab==='want'&&PRIO[b.prio]?`<small class="${b.prio===3?'love':''}">${PRIO[b.prio][ro?1:0]}</small>`:''}${tab==='have'?mine(b):''}${waits(b)?`<small class="love">Sale el ${esc(nice(b.release))}</small>`:''}${b.notes?`<small>${esc(b.notes)}</small>`:''}${b.description?`<details class="syn"><summary>Sinopsis</summary><p>${esc(b.description)}</p></details>`:''}${tab==='want'?shops(b,nameOf(b)):''}</div><div class="acts">${tab==='have'&&b.loan?`<button class="own" data-back="${esc(b.id)}" aria-label="${esc(nameOf(b))}: ya me lo han devuelto">Ya me lo han devuelto</button>`:''}${tab==='have'&&b.read!=='read'?`<button class="own" data-done="${esc(b.id)}" aria-label="Marcar ${esc(nameOf(b))} como leído">Ya lo he leído</button>`:''}${tab==='want'?giftBtn(itemKey(b),nameOf(b)):''}${tab==='want'?`<button class="own" data-got="${esc(b.id)}">Ya lo tengo</button>`:''}<button class="own" data-b="${esc(b.id)}" aria-label="Editar ${esc(nameOf(b))}">Editar</button></div></li>`};
+// Sinopsis: la escrita en el libro o la que encuentre el servidor. Se pide al abrirla, no antes.
+const syns=new Map(),synKey=b=>[b.id,b.title,b.author,b.vol,b.sagaId].join('|');let synLong='';
+const synText=b=>{if(b.description)return `<p>${esc(b.description)}</p>`;const s=syns.get(synKey(b));
+  if(!s||s.wait)return '<p class="hush">Buscando la sinopsis…</p>';
+  if(s.err)return `<p class="hush">No se ha podido cargar la sinopsis.</p><button data-synagain="${esc(b.id)}">Reintentar</button>`;
+  return s.text?`${s.lang==='es'?'':'<p class="hush">Solo la hemos encontrado en inglés.</p>'}<p lang="${s.lang==='es'?'es':'en'}">${esc(s.text)}</p>`:`<p class="hush">${ro?'No hemos encontrado la sinopsis de este libro.':'No hemos encontrado la sinopsis. Puedes escribirla en Editar, dentro de «Editorial, ISBN y sinopsis».'}</p>`};
+const synLine=b=>`<details class="syn" data-d="syn-${esc(b.id)}" ${open.has('syn-'+b.id)?'open':''}><summary>Sinopsis</summary><div data-syn="${esc(b.id)}">${synText(b)}</div></details>`;
+const synBox=b=>`<section class="synbox"><h3>Sinopsis</h3><div class="syntext ${synLong===b.id?'':'cut'}" data-syn="${esc(b.id)}">${synText(b)}</div><button data-synall="${esc(b.id)}" hidden>Leer entera</button></section>`;
+function synFit(){for(const x of document.querySelectorAll('.syntext')){const more=x.nextElementSibling;more.hidden=!(x.classList.contains('cut')&&x.scrollHeight>x.clientHeight+4)}}
+async function loadSyn(b){const k=synKey(b),s=syns.get(k);if(b.description||s&&!s.err)return synFit();
+  const draw=()=>{for(const x of document.querySelectorAll('[data-syn]'))if(x.dataset.syn===b.id)x.innerHTML=synText(b);synFit()};
+  syns.set(k,{wait:true});draw();try{syns.set(k,await api('/synopsis/'+b.id))}catch{syns.set(k,{err:true})}draw()}
+const card=(b,one)=>{const tab=b.status;return `<li class="row">${cover(b)}<div class="info"><strong>${esc(nameOf(b))}</strong><small>${esc(meta(b))}</small>${tab==='want'&&PRIO[b.prio]?`<small class="${b.prio===3?'love':''}">${PRIO[b.prio][ro?1:0]}</small>`:''}${tab==='have'?mine(b):''}${waits(b)?`<small class="love">Sale el ${esc(nice(b.release))}</small>`:''}${b.notes?`<small>${esc(b.notes)}</small>`:''}${one===true?'':synLine(b)}${tab==='want'?shops(b,nameOf(b)):''}</div><div class="acts">${tab==='have'&&b.loan?`<button class="own" data-back="${esc(b.id)}" aria-label="${esc(nameOf(b))}: ya me lo han devuelto">Ya me lo han devuelto</button>`:''}${tab==='have'&&b.read!=='read'?`<button class="own" data-done="${esc(b.id)}" aria-label="Marcar ${esc(nameOf(b))} como leído">Ya lo he leído</button>`:''}${tab==='want'?giftBtn(itemKey(b),nameOf(b)):''}${tab==='want'?`<button class="own" data-got="${esc(b.id)}">Ya lo tengo</button>`:''}<button class="own" data-b="${esc(b.id)}" aria-label="Editar ${esc(nameOf(b))}">Editar</button></div></li>`};
 const nextFeast=()=>{const f=feasts().find(f=>until(f.next)>=0);return f&&books.some(b=>b.status==='want')?`<div class="feast">${countdown(f)}</div>`:''};
 const feastList=()=>`<section class="feasts"><h2>Fechas especiales</h2>${feasts().map(f=>`<div class="feast">${countdown(f)}${f.id?`<button data-date="${esc(f.id)}" aria-label="Cambiar ${esc(f.name)}">Cambiar</button>`:''}</div>`).join('')}<button data-date="">Añadir una fecha</button></section>`;
 // Tomos anunciados de las sagas de esta biblioteca que aún no están apuntados con su fecha.
@@ -331,6 +343,8 @@ function pickTap(d,sid){const s=sagas.find(x=>x.id===sid);if(!s||!can())return;c
   else{const next=all.filter(([v])=>set.has(v)).map(([v,b])=>[v,st(b)==='have'?'none':'have']);return next.length&&markAll(sid,next,'Guardado.')}
   render()}
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.synall){synLong=d.synall;t.previousElementSibling.classList.remove('cut');t.hidden=true;return}
+  if(d.synagain){const b=books.find(x=>x.id===d.synagain);if(b)loadSyn(b);return}
   if(t.closest('#d-one'))$('d-one').close();
   if(d.one){const b=books.find(x=>x.id===d.one);if(b)openOne(b)}
   else if(d.view){view=d.view;store('view',view);render()}
@@ -369,7 +383,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   else if('clear'in d){for(const i of['q','f-ed','f-type','f-saga','f-read'])$(i).value='';render()}
   else if('close'in d)t.closest('dialog').close()
   else if(t.id==='undo'&&undoFn){const u=undoFn;undoFn=null;$('toast').hidden=true;u()}});
-document.addEventListener('toggle',e=>{const i=e.target.dataset?.d;if(i)e.target.open?open.add(i):open.delete(i)},true);
+document.addEventListener('toggle',e=>{const i=e.target.dataset?.d;if(i)e.target.open?open.add(i):open.delete(i);if(i?.startsWith('syn-')&&e.target.open){const b=books.find(x=>'syn-'+x.id===i);if(b)loadSyn(b)}},true);
 for(const i of['q','f-ed','f-type','f-saga','f-read','sort','sort-w'])$(i).addEventListener('input',()=>{shown=200;render()});
 const store=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}};
 $('f-gift').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const who=$('g-who').value.trim();if(!who)return err('g-err','Escribe tu nombre.');busy=true;let stale=false;
@@ -398,9 +412,9 @@ function lucky(){let r,p=[];
   if(ro)r=r.flatMap(b=>Array(b.prio||2).fill(b));// Los más deseados salen más.
   const b=r[Math.floor(Math.random()*r.length)];lastLuck=b?.id||'';
   $('l-h').textContent=b?(ro?'¿Y si le regalas este?':'Tu próxima lectura'):ro?'No queda ningún deseo libre':p.length?'Termina antes lo que tienes empezado':'No tienes lecturas pendientes';
-  $('l-body').innerHTML=b?`<div class="row">${cover(b)}<div class="info"><strong>${esc(nameOf(b))}</strong><small>${esc(meta(b))}</small>${ro&&PRIO[b.prio]?`<small class="${b.prio===3?'love':''}">${PRIO[b.prio][1]}</small>`:''}${b.notes?`<small>${esc(b.notes)}</small>`:''}</div></div>${b.description?`<details class="syn"><summary>Sinopsis</summary><p>${esc(b.description)}</p></details>`:''}`:`<p>${ro?'Todos los deseos publicados tienen ya quien los regale.':p.length?'Lo que te queda por leer va después de un tomo que estás leyendo o que has prestado.':'Los libros que tengas y no estén leídos aparecerán aquí.'}</p>`;
+  $('l-body').innerHTML=b?`<div class="row">${cover(b)}<div class="info"><strong>${esc(nameOf(b))}</strong><small>${esc(meta(b))}</small>${ro&&PRIO[b.prio]?`<small class="${b.prio===3?'love':''}">${PRIO[b.prio][1]}</small>`:''}${b.notes?`<small>${esc(b.notes)}</small>`:''}</div></div>${synBox(b)}`:`<p>${ro?'Todos los deseos publicados tienen ya quien los regale.':p.length?'Lo que te queda por leer va después de un tomo que estás leyendo o que has prestado.':'Los libros que tengas y no estén leídos aparecerán aquí.'}</p>`;
   $('l-acts').innerHTML=(b?(ro?`<button class="main" data-luckgive="${esc(itemKey(b))}" data-t="${esc(nameOf(b))}">Lo regalo yo</button>`:`<button class="main" data-start="${esc(b.id)}">Empezar a leer</button>`)+(many?'<button data-again>Otro</button>':''):'')+'<button data-close>Cerrar</button>';
-  if(!$('d-luck').open)$('d-luck').showModal()}
+  if(!$('d-luck').open)$('d-luck').showModal();if(b)loadSyn(b)}
 
 let asked=0,found=[];
 async function find(){const q=$('b-find').value.trim(),n=++asked,m=t=>{$('b-msg').textContent=t;$('b-msg').hidden=!t};

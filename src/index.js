@@ -3,6 +3,7 @@ import { series, searchSagas } from './series.js';
 import { remoteCover } from './covers.js';
 import { sameBook } from '../public/libros.js';
 import { reviewCovers } from './portadas.js';
+import { synopsis } from './sinopsis.js';
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS libraries (id TEXT PRIMARY KEY, name TEXT NOT NULL, owner_hash TEXT NOT NULL, gift_hash TEXT NOT NULL, created INTEGER NOT NULL)`,
@@ -19,6 +20,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS goals (lib TEXT NOT NULL, year INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (lib, year))`,
   // Portadas ya revisadas y, si se cambió, la que había.
   `CREATE TABLE IF NOT EXISTS cover_checks (lib TEXT NOT NULL, id TEXT NOT NULL, cover TEXT NOT NULL, was TEXT, PRIMARY KEY (lib, id))`,
+  // Sinopsis encontradas, comunes a todas las bibliotecas. No dice de quién es cada libro.
+  `CREATE TABLE IF NOT EXISTS synopses (id TEXT PRIMARY KEY, lang TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS links (lib TEXT NOT NULL, role TEXT NOT NULL, sealed TEXT NOT NULL, PRIMARY KEY (lib, role))`,
 ];
 let ready;
@@ -241,6 +244,14 @@ async function library(req, env, lib, kind, id) {
       await db.batch(['claims', 'claim_info', 'gone'].map((t) => db.prepare(`DELETE FROM ${t} WHERE lib = ? AND item = ?`).bind(lib, id)));
       return ok();
     }
+  }
+
+  // La sinopsis la puede leer cualquiera que vea la biblioteca. La que se haya escrito en el libro va primero.
+  if (kind === 'synopsis' && m === 'GET' && ID.test(id || '')) {
+    const row = await db.prepare(`SELECT b.data, s.name AS saga, s.author AS writer FROM books b LEFT JOIN sagas s ON s.lib = b.lib AND s.id = json_extract(b.data, '$.sagaId') WHERE b.lib = ? AND b.id = ?`).bind(lib, id).first();
+    if (!row) throw new Fail(404, 'Ese libro ya no está en la biblioteca.');
+    const b = JSON.parse(row.data);
+    return json(b.description ? { text: b.description, lang: 'es' } : await synopsis(db, { ...b, author: b.author || row.writer, saga: row.saga }));
   }
 
   // Fechas especiales de quienes regalan: la persona dueña tampoco las recibe.

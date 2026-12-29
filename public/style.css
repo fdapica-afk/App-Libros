@@ -182,3 +182,6 @@ body:not(.ro) nav button{padding-inline:10px}@media(max-width:560px){body:not(.r
 .undated summary{padding:0}.undated[open] summary{padding-bottom:12px}.undated .chips{margin-top:12px}
 .offers{padding:18px 0 24px}.offers>p{color:var(--soft);margin-top:6px}#list>h2{margin-top:20px}.given{margin-top:14px}#l-readon small{color:var(--soft);font-size:15px}
 #i-img{width:100%;border-radius:12px}
+
+/* Sinopsis en la ficha */
+.synbox{display:grid;gap:8px;justify-items:start}.synbox h3{font-size:19px;margin:0}.syntext p{white-space:pre-line;font-size:16px;line-height:1.5;max-width:66ch;margin:0}.syntext p+p{margin-top:8px}.syntext{font-size:16px}.syntext.cut{max-height:12em;overflow:hidden}.hush{opacity:.8}

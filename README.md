@@ -31,6 +31,10 @@ Las sagas en español salen de `src/catalogo.json` (Wikidata, CC0; se rehace con
 
 Cada 5 minutos se revisan unas pocas portadas de Open Library guardadas en otro idioma y se cambian por la de la edición en español, si existe (`src/portadas.js`). No se tocan las fotos subidas ni los ejemplares con ISBN extranjero. La tabla `cover_checks` guarda la anterior.
 
+### Sinopsis
+
+La ficha de un libro enseña su sinopsis, también con el enlace de regalos (`src/sinopsis.js`). Se usa, por orden: la escrita en el libro, la de `src/sinopsis.json` (resúmenes propios, sin destripes, de las sagas más populares) y la de Open Library, primero en español y si no en inglés. Lo encontrado se guarda en la tabla `synopses`, sin tocar los libros.
+
 ### Próximos tomos
 
 `public/lanzamientos.json` guarda los tomos con fecha ya anunciada en español: nombres de la saga, autor, tomo, título y día. La app propone en **Próximos** los de las sagas de cada biblioteca. Se escribe a mano, comprobando cada fecha en la editorial o en una librería.

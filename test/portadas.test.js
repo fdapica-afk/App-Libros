@@ -31,3 +31,8 @@ test('mira todas las ediciones de la obra', () => {
   const es = [{ key: '/languages/spa' }], l = { titles: ['Romper el hielo'], translated: true };
   assert.deepEqual(coversIn([{ title: 'Romper el Hielo (Edicion Especial) / Icebreaker (Special Edition)', languages: es }, { title: 'Romper el hielo', covers: [-1, 7, 8], languages: es }, { title: 'Icebreaker', covers: [9], languages: es }, { title: 'Romper el hielo', covers: [4] }], l), [7, 8, 4]);
 });
+
+test('la portada elegida a mano en el catálogo va primero', () => {
+  assert.equal(lookup({ title: 'El día de la Trilla', author: 'Rebecca Yarros' }).own, 15262261);
+  assert.match(merge(byKey('empireo'), docs, docs).find((v) => v.vol === 3.5).cover, /\/15262261-L/);
+});
