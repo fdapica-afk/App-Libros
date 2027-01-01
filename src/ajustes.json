@@ -18,5 +18,7 @@
 "Q208971":{"poner":[[1,"1Q84. Libros 1 y 2","1Q84"],[2,"1Q84. Libro 3","1Q84 Book 3"]],"quitar":[3]},
 "Q125544717":{"poner":[[1,"La pirámide asesinada","La Pyramide assassinée"],[2,"La ley del desierto","La Loi du désert"],[3,"La justicia del visir","La Justice du vizir"]]},
 "Q100233510":{"poner":[[2,"El perfume de la dama de negro","The Perfume of the Lady in Black"]]},
-"Q16514101":{"poner":[[4,"Cuatro","Four"]]}
+"Q16514101":{"poner":[[4,"Cuatro","Four"]]},
+"Q131612237":{"poner":[[1,"Carl el Mazmorrero","Dungeon Crawler Carl"],[2,"El juicio final de Carl","Carl's Doomsday Scenario"],[3,"El libro de cocina del anarquista de la mazmorra","The Dungeon Anarchist's Cookbook"],[4,"El portal de los dioses ferales","The Gate of the Feral Gods"],[5,"La mascarada del carnicero","The Butcher's Masquerade"],[6,"El ojo de la novia frenopática","The Eye of the Bedlam Bride"]],"quitar":[7]},
+"Q27536277":{"nombre":"Comisario Adamsberg","poner":[[1,"El hombre de los círculos azules","L'Homme aux cercles bleus"],[2,"El hombre del revés","L'Homme à l'envers"],[3,"Huye rápido, vete lejos","Pars vite et reviens tard"],[4,"Bajo los vientos de Neptuno","Sous les vents de Neptune"],[5,"La tercera virgen","Dans les bois éternels"],[6,"Un lugar incierto","Un lieu incertain"],[7,"El ejército furioso","L'Armée furieuse"],[8,"Tiempos de hielo","Temps glaciaires"],[9,"Cuando sale la reclusa","Quand sort la recluse"],[10,"Sobre la losa","Sur la dalle"]]}
 }
